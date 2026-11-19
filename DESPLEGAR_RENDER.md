@@ -3,6 +3,58 @@
 La aplicación es Flask: en Render se crea como **Web Service**, con Python.
 La pantalla **Static Site** no ejecuta `app.py`.
 
+## Consultas gratuitas y WhatsApp
+
+En una base existente, ejecuta la [migración de consultas gratuitas](migrar_consultas_gratuitas.sql)
+en **Supabase > SQL Editor**, en el mismo proyecto indicado por `SUPABASE_URL`.
+La migración se puede ejecutar de nuevo y solo configura la tabla y la función de consultas gratuitas.
+Para una base nueva, ejecuta el [esquema completo](schema.sql).
+El formulario y la bandeja requieren un `SECRET_KEY` propio y HTTPS en producción.
+
+En WhatsApp Manager, crea y consigue la aprobación de una plantilla de utilidad
+en español con un parámetro de texto posicional en el cuerpo, para el folio.
+Texto sugerido:
+
+> Dogon recibió tu solicitud con folio {{1}}. La verificación manual puede tardar hasta 24 horas. Te contactaremos por este medio al terminar.
+
+Agrega estas variables en **Render > Environment** antes de desplegar:
+
+| Variable | Valor |
+| --- | --- |
+| `WHATSAPP_ACCESS_TOKEN` | Token del servidor con permiso `whatsapp_business_messaging`. |
+| `WHATSAPP_PHONE_NUMBER_ID` | ID del número remitente de Dogon en Meta, según WhatsApp Manager. |
+| `WHATSAPP_FREE_REPORT_TEMPLATE` | Nombre exacto de la plantilla aprobada. |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Código exacto de la plantilla. El valor predeterminado es `es`. |
+| `WHATSAPP_GRAPH_VERSION` | Versión de Graph admitida por la aplicación de Meta. El valor predeterminado es `v27.0`. |
+
+La bandeja administrativa muestra si Meta aceptó el aviso, lo rechazó o quedó sin
+confirmar. La aceptación por Meta puede preceder a la entrega. Si falta la
+configuración, Dogon guarda la solicitud y el administrador puede atenderla desde
+la bandeja. El aviso contiene el folio. La cédula, las fotos y el resultado se
+gestionan en la bandeja privada. El administrador comunica el resultado manualmente.
+
+Envía una solicitud de prueba con fotos ficticias a un WhatsApp de prueba, comprueba
+la recepción y verifica el cierre desde **Solicitudes gratuitas**. El backend admite
+una solicitud por número y hasta tres por navegador en cada período de 24 horas.
+
+## Correo de PQRSF
+
+El formulario público `/pqrsf` envía un correo a **dogonpqrsf@gmail.com** desde el
+servidor mediante la API HTTPS de Brevo. El correo del solicitante queda como
+dirección de respuesta. Configura estas variables en **Render > Environment** y
+despliega la versión actualizada.
+
+| Variable | Valor |
+| --- | --- |
+| `BREVO_API_KEY` | Clave de la API de Brevo habilitada para correo transaccional. |
+| `PQRSF_SENDER_EMAIL` | Dirección de envío registrada y verificada en Brevo. |
+
+Usa un `SECRET_KEY` propio en el servicio. En local, usa las mismas variables
+en `.env` y reinicia Flask para cargarlas. El destinatario Gmail y el remitente
+verificado cumplen funciones distintas. El formulario confirma el envío cuando Brevo lo acepta. Para comprobar
+la entrega, envía una solicitud ficticia desde la página y revisa la bandeja de
+Dogon o el registro transaccional de Brevo.
+
 ## 1. Preparar el repositorio
 
 Sube el proyecto a un repositorio privado de GitHub y conéctalo a Render.

@@ -1111,7 +1111,7 @@
           <span class="hero-chip"><i class="bi bi-lightning-charge-fill"></i> Consulta rápida</span>
         </div>
 
-       {% if not session.get("rol") %}
+        {% if not session.get("rol") %}
         <div class="d-flex gap-3 mt-4 flex-wrap">
           <a href="{{ url_for('register') }}" class="btn btn-warning btn-lg px-4">
             Únete a la red
@@ -1268,9 +1268,19 @@
   </div>
 </div>
 
-<div class="free-consultation-access">
-  <a href="{{ url_for('free_report_lookup') }}">Consultar reportados gratis <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-</div>
+<section class="pqrsf-entry" aria-labelledby="home-pqrsf-title">
+  <div class="pqrsf-entry-copy">
+    <span class="pqrsf-entry-icon"><i class="bi bi-chat-square-text" aria-hidden="true"></i></span>
+    <div>
+      <h2 id="home-pqrsf-title">Atención al usuario</h2>
+      <p>Envía una petición, queja, reclamo, sugerencia o felicitación.</p>
+    </div>
+  </div>
+  <a class="btn btn-primary px-4" href="{{ url_for('pqrsf.form') }}">Enviar una PQRSF</a>
+</section>
+<footer class="home-secondary-links" aria-label="Enlaces secundarios">
+  <a href="{{ url_for('free_reports.request_form') }}">Consultar reportados gratis</a>
+</footer>
 
 <!-- BOTÓN FLOTANTE DE WHATSAPP -->
 <div class="whatsapp-floating-wrapper" id="whatsappFloatingWrapper">

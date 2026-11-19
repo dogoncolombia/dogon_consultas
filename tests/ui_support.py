@@ -1,5 +1,6 @@
 """Offline data for UI regression checks. Never opens the production database."""
 from copy import deepcopy
+from datetime import datetime, timezone
 import importlib.util
 import os
 from pathlib import Path
@@ -33,10 +34,25 @@ class Database:
             "recargas": [dict(id=1, user_id="test-user", valor=8000, tipo="saldo", estado="pendiente",
                               observacion="Solicitud de prueba", created_at="2026-11-09T14:00:00+00:00")],
             "people_records": [],
+            "free_report_requests": [],
         }
 
     def table(self, name):
         return Query(self, name)
+
+    def rpc(self, name, payload):
+        assert name == "submit_free_report_request"
+        rows = self.tables["free_report_requests"]
+        if any(row["id"] == payload["p_id"] for row in rows):
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data="duplicate"))
+        row = {key.removeprefix("p_"): value for key, value in payload.items()}
+        row.update(
+            photo_front="\\x" + row["photo_front"], photo_back="\\x" + row["photo_back"],
+            created_at=datetime.now(timezone.utc).isoformat(), reviewed_at=None,
+            result=None, receipt_status="sin_confirmar",
+        )
+        rows.append(row)
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data="created"))
 
 
 class Query:
@@ -46,6 +62,7 @@ class Query:
         self.start, self.end, self.maximum = 0, None, None
         self.mode, self.payload = "select", None
         self.with_count = False
+        self.negated = False
 
     def select(self, *args, **kwargs):
         self.with_count = kwargs.get("count") == "exact"
@@ -53,6 +70,18 @@ class Query:
 
     def eq(self, key, value):
         self.filters.append(lambda row: row.get(key) == value)
+        return self
+
+    @property
+    def not_(self):
+        self.negated = True
+        return self
+
+    def is_(self, key, value):
+        assert value == "null"
+        negated = self.negated
+        self.negated = False
+        self.filters.append(lambda row: (row.get(key) is None) != negated)
         return self
 
     def ilike(self, key, value):
@@ -88,7 +117,7 @@ class Query:
         self.mode, self.payload = "insert", payload
         return self
 
-    def update(self, payload):
+    def update(self, payload, **kwargs):
         self.mode, self.payload = "update", payload
         return self
 

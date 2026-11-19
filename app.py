@@ -26,7 +26,9 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
+from services.free_report_requests import create_free_reports_blueprint
 from services.payments import create_wompi_checkout, process_wompi_webhook
+from services.pqrsf import pqrsf
 from services.supabase_client import get_supabase
 
 load_dotenv()
@@ -41,6 +43,7 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 def create_app() -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.register_blueprint(pqrsf)
 
     @app.template_filter("money")
     def money_format(value):
@@ -1149,37 +1152,9 @@ def create_app() -> Flask:
         result = process_wompi_webhook(request.get_json(silent=True) or {})
         return jsonify(result)
 
-    @app.route("/reportados/gratis", methods=["GET", "POST"])
-    def free_report_lookup():
-        lookup_type = request.form.get("lookup_type", "phone")
-        lookup_value = request.form.get("lookup_value", "").strip()
-        signal_count = None
-        error = None
-
-        if request.method == "POST":
-            if lookup_type not in ("phone", "document") or not re.fullmatch(r"[0-9]{5,20}", lookup_value):
-                error = "Ingresa el número completo, solo con dígitos."
-            else:
-                try:
-                    column = "phone" if lookup_type == "phone" else "target_document"
-                    result = (get_supabase().table("negative_reports")
-                              .select("id", count="exact")
-                              .eq("status", "activo")
-                              .eq(column, lookup_value)
-                              .limit(1).execute())
-                    if result.count is None:
-                        raise ValueError("Report count unavailable")
-                    signal_count = result.count
-                except Exception:
-                    app.logger.warning("No se pudo completar la consulta gratuita de reportados.")
-                    error = "No fue posible realizar la consulta. Intenta de nuevo."
-
-        response = app.make_response(render_template(
-            "free_report_lookup.html", lookup_type=lookup_type, lookup_value=lookup_value,
-            signal_count=signal_count, error=error,
-        ))
-        response.headers["Cache-Control"] = "no-store"
-        return response
+    app.register_blueprint(create_free_reports_blueprint(
+        lambda: get_supabase(), get_user_by_id, admin_required,
+    ))
 
     @app.route("/consultas", methods=["GET", "POST"])
     @login_required

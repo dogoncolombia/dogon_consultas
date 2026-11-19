@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %} | Solicitudes gratuitas{% endblock %}
+{% block content %}
+<section class="panel-card">
+  <h1 class="h3 fw-bold mb-3">Solicitudes gratuitas</h1>
+  <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Estado de solicitudes">
+    <a class="btn {{ 'btn-primary' if not reviewed else 'btn-outline-primary' }}" href="{{ url_for('.review_queue') }}"{% if not reviewed %} aria-current="page"{% endif %}>Pendientes</a>
+    <a class="btn {{ 'btn-primary' if reviewed else 'btn-outline-primary' }}" href="{{ url_for('.review_queue', estado='revisadas') }}"{% if reviewed %} aria-current="page"{% endif %}>Revisadas</a>
+  </nav>
+  <p class="text-muted">Horas de Colombia</p>
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th scope="col">Solicitante</th><th scope="col">Recibida</th><th scope="col">{{ 'Resultado' if reviewed else 'Plazo de revisión' }}</th><th scope="col">Aviso de WhatsApp</th><th scope="col">Solicitud</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.full_name }}</td>
+          <td>{{ row.created_at | report_time }}</td>
+          <td>
+            {% if reviewed %}{{ results[row.result] }}
+            {% else %}{{ row.created_at | report_time(24) }}{% if row.created_at is report_overdue %} <span class="badge text-bg-danger">Vencido</span>{% endif %}
+            {% endif %}
+          </td>
+          <td>{{ receipt_states[row.receipt_status] }}</td>
+          <td><a class="btn btn-outline-primary btn-sm" href="{{ url_for('.review_case', case_id=row.id) }}" aria-label="Abrir solicitud de {{ row.full_name }}">Abrir</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mb-0">{{ 'No hay solicitudes en esta página.' if page > 1 else ('No hay solicitudes revisadas.' if reviewed else 'No hay solicitudes pendientes.') }}</p>
+  {% endif %}
+  {% if page > 1 or has_next %}
+  <nav class="d-flex gap-2 mt-3" aria-label="Páginas de solicitudes">
+    {% if page > 1 %}<a class="btn btn-outline-primary btn-sm" href="{{ url_for('.review_queue', estado='revisadas' if reviewed else None, pagina=page-1) }}">Anterior</a>{% endif %}
+    {% if has_next %}<a class="btn btn-outline-primary btn-sm" href="{{ url_for('.review_queue', estado='revisadas' if reviewed else None, pagina=page+1) }}">Siguiente</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

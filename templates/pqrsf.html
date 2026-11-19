@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %} | PQRSF{% endblock %}
+{% macro feedback(field) %}
+  {% if errors.get(field) %}<p id="pqrsf-{{ field }}-error" class="pqrsf-field-error">{{ errors[field] }}</p>{% endif %}
+{% endmacro %}
+{% macro invalid(field) %}{% if errors.get(field) %}aria-invalid="true" aria-describedby="pqrsf-{{ field }}-error"{% endif %}{% endmacro %}
+{% block content %}
+<div class="pqrsf-page">
+  {% if receipt %}
+  <section class="pqrsf-receipt" aria-labelledby="pqrsf-title">
+    <div class="pqrsf-receipt-icon"><i class="bi bi-check2" aria-hidden="true"></i></div>
+    <h1 id="pqrsf-title">Solicitud enviada</h1>
+    <p>Tu mensaje se envió al equipo de atención de Dogon. Te responderemos al correo que registraste.</p>
+    <div class="pqrsf-reference">
+      <span>Referencia del envío</span>
+      <strong>{{ receipt }}</strong>
+    </div>
+    <div class="pqrsf-actions">
+      <a class="btn btn-primary" href="{{ url_for('index') }}">Volver al inicio</a>
+      <a class="btn btn-outline-primary" href="{{ url_for('.form') }}">Enviar otra PQRSF</a>
+    </div>
+  </section>
+  {% else %}
+  <header class="pqrsf-header">
+    <div class="pqrsf-header-content">
+      <p class="pqrsf-eyebrow">Atención al usuario</p>
+      <h1 id="pqrsf-title">Envía tu PQRSF</h1>
+      <p>Cuéntanos qué necesitas. El equipo de Dogon revisará tu solicitud y te responderá por correo electrónico.</p>
+    </div>
+    <div class="pqrsf-header-icon" aria-hidden="true"><i class="bi bi-chat-square-text"></i></div>
+  </header>
+
+  <form class="pqrsf-form" method="post" enctype="multipart/form-data" aria-labelledby="pqrsf-title">
+    <input type="hidden" name="token" value="{{ token }}">
+    <div hidden><label for="pqrsf-website">Sitio web</label><input id="pqrsf-website" name="website" type="text" autocomplete="off" tabindex="-1"></div>
+
+    {% if message %}
+    <div class="pqrsf-error" role="alert">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+      <div>
+        {{ message }}
+        {% if email_configured and had_attachment and not errors.get('attachment') %}Adjunta de nuevo el soporte antes de enviar.{% endif %}
+        {% if contact_email %}<p class="mt-2 mb-0">También puedes escribir a <a class="text-break" href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <fieldset class="pqrsf-group">
+      <legend>Tipo de solicitud</legend>
+      <div class="pqrsf-categories">
+        {% for value, (label, description, icon) in categories.items() %}
+        <label class="pqrsf-category">
+          <input type="radio" name="category" value="{{ value }}" required {{ invalid('category') }}{% if fields.get('category') == value %} checked{% endif %}>
+          <span class="pqrsf-category-label">
+            <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+            <span><strong>{{ label }}</strong><small>{{ description }}</small></span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      {{ feedback('category') }}
+    </fieldset>
+
+    <fieldset class="pqrsf-group">
+      <legend>Datos de contacto</legend>
+      <div class="pqrsf-fields">
+        <div class="pqrsf-wide">
+          <label for="pqrsf-name" class="form-label">Nombre completo o razón social</label>
+          <input id="pqrsf-name" name="name" class="form-control" type="text" minlength="2" maxlength="120" autocomplete="name" value="{{ fields.get('name', '') }}" required {{ invalid('name') }}>
+          {{ feedback('name') }}
+        </div>
+        <div>
+          <label for="pqrsf-email" class="form-label">Correo electrónico</label>
+          <input id="pqrsf-email" name="email" class="form-control" type="email" maxlength="254" autocomplete="email" value="{{ fields.get('email', '') }}" required {{ invalid('email') }}>
+          {{ feedback('email') }}
+        </div>
+        <div>
+          <label for="pqrsf-phone" class="form-label">Teléfono <span class="pqrsf-optional">(opcional)</span></label>
+          <input id="pqrsf-phone" name="phone" class="form-control" type="tel" maxlength="25" autocomplete="tel" value="{{ fields.get('phone', '') }}" {{ invalid('phone') }}>
+          {{ feedback('phone') }}
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="pqrsf-group">
+      <legend>Detalles de la solicitud</legend>
+      <div class="pqrsf-fields">
+        <div class="pqrsf-wide">
+          <label for="pqrsf-subject" class="form-label">Asunto</label>
+          <input id="pqrsf-subject" name="subject" class="form-control" type="text" minlength="3" maxlength="120" value="{{ fields.get('subject', '') }}" required {{ invalid('subject') }}>
+          {{ feedback('subject') }}
+        </div>
+        <div class="pqrsf-wide">
+          <label for="pqrsf-description" class="form-label">Descripción</label>
+          <textarea id="pqrsf-description" name="description" class="form-control" rows="5" minlength="10" maxlength="4000" required aria-describedby="pqrsf-description-help{% if errors.get('description') %} pqrsf-description-error{% endif %}"{% if errors.get('description') %} aria-invalid="true"{% endif %}>{{ fields.get('description', '') }}</textarea>
+          <p id="pqrsf-description-help" class="pqrsf-help">Incluye los detalles que nos ayuden a entender tu caso.</p>
+          {{ feedback('description') }}
+        </div>
+        <div class="pqrsf-wide pqrsf-attachment">
+          <label for="pqrsf-attachment" class="form-label"><i class="bi bi-paperclip" aria-hidden="true"></i> Adjunto <span class="pqrsf-optional">(opcional)</span></label>
+          <input id="pqrsf-attachment" name="attachment" class="form-control" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="pqrsf-attachment-help{% if errors.get('attachment') %} pqrsf-attachment-error{% endif %}"{% if errors.get('attachment') %} aria-invalid="true"{% endif %}>
+          <p id="pqrsf-attachment-help" class="pqrsf-help">Un archivo PDF, JPG o PNG de hasta 5 MB.</p>
+          {{ feedback('attachment') }}
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="pqrsf-submit">
+      <div class="form-check">
+        <input id="pqrsf-consent" name="consent" class="form-check-input" type="checkbox" value="yes" required {{ invalid('consent') }}{% if consent %} checked{% endif %}>
+        <label for="pqrsf-consent" class="form-check-label">Autorizo a Dogon a usar los datos y el adjunto que envío para atender esta solicitud y contactarme.</label>
+        {{ feedback('consent') }}
+      </div>
+      <button class="btn btn-primary" type="submit"{% if not email_configured %} disabled{% endif %}><i class="bi bi-send" aria-hidden="true"></i> Enviar solicitud</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

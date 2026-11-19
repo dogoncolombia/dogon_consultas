@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %} | Revisar solicitud gratuita{% endblock %}
+{% block content %}
+<section class="panel-card">
+  <a class="btn btn-outline-primary btn-sm mb-3" href="{{ url_for('.review_queue', estado='revisadas' if row.reviewed_at else None) }}">Volver a solicitudes</a>
+  <h1 class="h3 fw-bold mb-2">{{ row.full_name }}</h1>
+  <p class="text-muted text-break mb-4">Folio <span class="font-monospace">{{ row.id }}</span></p>
+  <dl class="row gy-2 mb-4">
+    <div class="col-sm-6 col-lg-4"><dt>Cédula</dt><dd>{{ row.document_number }}</dd></div>
+    <div class="col-sm-6 col-lg-4"><dt>WhatsApp</dt><dd>+{{ row.phone }}</dd></div>
+    <div class="col-sm-6 col-lg-4"><dt>Correo electrónico</dt><dd class="text-break">{{ row.email }}</dd></div>
+    <div class="col-sm-6 col-lg-4"><dt>Recibida en hora de Colombia</dt><dd>{{ row.created_at | report_time }}</dd></div>
+    <div class="col-sm-6 col-lg-4"><dt>Plazo de revisión</dt><dd>{{ row.created_at | report_time(24) }}{% if not row.reviewed_at and row.created_at is report_overdue %} <span class="badge text-bg-danger">Vencido</span>{% endif %}</dd></div>
+    <div class="col-sm-6 col-lg-4"><dt>Aviso de WhatsApp</dt><dd>{{ receipt_states[row.receipt_status] }}</dd></div>
+  </dl>
+  {% if row.reviewed_at %}
+  <h2 class="h5">Resultado de la revisión</h2>
+  <p>{{ results[row.result] }} · {{ row.reviewed_at | report_time }}</p>
+  {% if row.result != 'identidad_no_verificada' %}
+  <p class="text-muted">Confirma que hablas con la persona titular antes de enviarle el resultado.</p>
+  <a class="btn btn-outline-primary" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> Abrir WhatsApp</a>
+  {% endif %}
+  {% else %}
+  <h2 class="h5">Fotos para verificar la identidad</h2>
+  <div class="row g-3 mb-4">
+    {% for side, label in [('front', 'Frente'), ('back', 'Reverso')] %}
+    {% set photo_url = url_for('.photo', case_id=row.id, side=side) %}
+    <div class="col-md-6">
+      <figure class="m-0">
+        <figcaption class="fw-semibold mb-2">{{ label }}</figcaption>
+        <a href="{{ photo_url }}" target="_blank" rel="noopener noreferrer" aria-label="Ampliar foto del {{ label | lower }}">
+          <img src="{{ photo_url }}" class="img-fluid rounded border free-report-photo" alt="{{ label }} de la cédula">
+        </a>
+      </figure>
+    </div>
+    {% endfor %}
+  </div>
+  <h2 class="h5">Cerrar revisión</h2>
+  <p class="text-muted">Verifica la identidad y consulta los reportes de la persona antes de guardar el resultado. Al cerrar la revisión, las fotos se retiran de la solicitud.</p>
+  <form method="post">
+    <input type="hidden" name="token" value="{{ token }}">
+    <div class="row g-3 align-items-end">
+      <div class="col-sm-7 col-md-6">
+        <label for="result" class="form-label">Resultado</label>
+        <select id="result" name="result" class="form-select" required>
+          <option value="">Selecciona un resultado</option>
+          {% for value, label in results.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-auto"><button class="btn btn-primary" type="submit">Guardar revisión</button></div>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

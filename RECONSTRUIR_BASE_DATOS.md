@@ -6,7 +6,7 @@ Usa **`schema.sql`**, en el SQL Editor del proyecto Supabase, seleccionando el
 rol `postgres`. Ejecuta el archivo completo, desde `begin` hasta `commit`.
 No necesitas ejecutar `CREATE DATABASE`: el proyecto Supabase ya tiene su base.
 
-El script crea estas seis tablas en `public`:
+El script crea estas tablas en `public`:
 
 | Tabla | Uso en el proyecto |
 | --- | --- |
@@ -16,6 +16,7 @@ El script crea estas seis tablas en `public`:
 | `query_history` | Consultas realizadas, costo y cantidad de resultados |
 | `negative_reports` | Reportados, teléfono, dirección, ubicación y coordenadas del mapa |
 | `people_records` | Búsqueda auxiliar por documento/nombre presente en el código |
+| `free_report_requests` | Datos de contacto, fotos de cédula durante la verificación y revisión de consultas gratuitas |
 
 Se revisaron `app.py`, configuración, servicios, plantillas, JavaScript y archivos
 de datos locales. El Excel y los JSON son catálogos geográficos: no contienen los
@@ -118,7 +119,7 @@ sesión al iniciar sesión.
   restricciones, permisos y triggers antes de usarlo.
 - No hay `DROP TABLE`, `TRUNCATE`, eliminación de filas ni sustitución de IDs.
   Sí se actualizan permisos: `anon` y `authenticated` dejan de tener acceso directo
-  a estas seis tablas. Otros clientes que dependieran de ese acceso deben revisarse.
+  a estas tablas. Otros clientes que dependieran de ese acceso deben revisarse.
 
 Si luego importas un respaldo, restaura primero `users` y luego las tablas que
 referencian sus IDs. Tras importar IDs explícitos de recargas, ajusta su secuencia

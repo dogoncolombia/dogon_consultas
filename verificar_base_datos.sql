@@ -1,17 +1,18 @@
 -- Solo lectura. Ejecutar DESPUÉS de schema.sql como postgres en Supabase.
--- Deben aparecer las seis tablas; en una reconstrucción vacía los conteos son 0.
+-- En una reconstrucción vacía los conteos de las siete tablas son 0.
 select 'users' as tabla, count(*) as registros from public.users
 union all select 'recargas', count(*) from public.recargas
 union all select 'balance_transactions', count(*) from public.balance_transactions
 union all select 'people_records', count(*) from public.people_records
 union all select 'query_history', count(*) from public.query_history
-union all select 'negative_reports', count(*) from public.negative_reports;
+union all select 'negative_reports', count(*) from public.negative_reports
+union all select 'free_report_requests', count(*) from public.free_report_requests;
 
 select table_name, column_name, data_type, is_nullable, column_default, is_identity
 from information_schema.columns
 where table_schema = 'public'
   and table_name in ('users', 'recargas', 'balance_transactions',
-                    'people_records', 'query_history', 'negative_reports')
+                    'people_records', 'query_history', 'negative_reports', 'free_report_requests')
 order by table_name, ordinal_position;
 
 -- rls y acceso_backend deben ser true; acceso_publico debe ser false.
@@ -25,7 +26,7 @@ select c.relname as tabla, c.relrowsecurity as rls,
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
   and c.relname in ('users', 'recargas', 'balance_transactions',
-                   'people_records', 'query_history', 'negative_reports');
+                   'people_records', 'query_history', 'negative_reports', 'free_report_requests');
 
 select pg_get_serial_sequence('public.recargas', 'id') as secuencia_recargas;
 

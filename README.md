@@ -44,7 +44,7 @@ consulta_app/
 ## Instalación
 Para reconstruir una base perdida, consulta primero
 [RECONSTRUIR_BASE_DATOS.md](RECONSTRUIR_BASE_DATOS.md). El `schema.sql` actualizado
-crea las seis tablas que utiliza `app.py`, sin insertar datos demo. El backend
+crea las tablas de Dogon, incluidas las solicitudes gratuitas, sin insertar datos demo. El backend
 requiere `SUPABASE_KEY` con la clave `service_role`; una clave pública no tendrá
 acceso a estas tablas. Los registros perdidos requieren un respaldo para recuperarse.
 
@@ -74,7 +74,18 @@ acceso a estas tablas. Los registros perdidos requieren un respaldo para recuper
 La ruta `/saldo/wompi-checkout` y `/webhooks/wompi` ya están preparadas como stub.
 
 ### Twilio
-El servicio `services/notifications.py` quedó creado para conectar alertas después.
+Las alertas de reportes negativos por Twilio siguen pendientes de integración.
+
+## Consultas gratuitas
+
+El acceso **Consultar reportados gratis** de la portada recibe solicitudes sin cuenta ni saldo.
+El administrador encuentra los casos en **Solicitudes gratuitas** (`/admin/consultas-gratis`).
+La bandeja muestra el vencimiento de 24 horas en horario de Colombia. Tras revisar ambas caras
+de la cédula, el administrador registra el resultado y puede abrir WhatsApp para responder
+manualmente. Al guardar la revisión, se retiran las imágenes del expediente.
+
+Para activar el aviso automático de recepción en el WhatsApp indicado por el solicitante,
+sigue la [configuración en Render](DESPLEGAR_RENDER.md#consultas-gratuitas-y-whatsapp).
 
 ## Mejoras sugeridas
 - Migrar autenticación a Supabase Auth

@@ -122,9 +122,6 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
 .design-refresh .pending-right .info-box { border-radius: 10px; }
 .design-refresh .modal-content { border-radius: 16px; }
 .design-refresh .alert { border-radius: 10px; }
-.design-refresh .free-consultation-access { padding: 34px 0 12px; text-align: left; }
-.design-refresh .free-consultation-access a { font-size: 12px; color: #69778d; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; padding: 10px 0 10px 12px; min-height: 44px; }
-.design-refresh .free-consultation-access a:hover { text-decoration: underline; color: #375c9d; }
 .design-refresh .person-report-status { display: flex; gap: 14px; align-items: center; }
 .design-refresh .traffic-light { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px; border-radius: 12px; background: #263348; border: 1px solid #172438; box-shadow: inset 0 1px 1px #ffffff14; vertical-align: middle; flex-shrink: 0; }
 .design-refresh .traffic-bulb { display: block; width: 12px; height: 12px; border-radius: 50%; background: #536075; border: 1px solid #ffffff0a; }
@@ -132,11 +129,8 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
 .design-refresh .traffic-light--yellow .traffic-bulb--yellow { background: #ffd453; box-shadow: 0 0 7px #ffd4534a; }
 .design-refresh .traffic-light--green .traffic-bulb--green { background: #40d9a0; box-shadow: 0 0 7px #40d9a04a; }
 .design-refresh .free-lookup { margin-block: 24px; }
-.design-refresh .free-lookup-result { margin-top: 28px; padding-top: 26px; border-top: 1px solid var(--design-line); display: flex; align-items: center; flex-direction: column; gap: 22px; }
-.design-refresh .free-lookup-result:focus { outline: none; }
-.design-refresh .free-lookup-number { color: #40516b; font-weight: 600; overflow-wrap: anywhere; }
-.design-refresh .free-lookup-result .traffic-light { padding: 13px; gap: 8px; border-radius: 17px; }
-.design-refresh .free-lookup-result .traffic-bulb { width: 23px; height: 23px; }
+.design-refresh #free-lookup-result:focus { outline: none; }
+.design-refresh .free-report-photo { width: 100%; height: min(50vw, 280px); object-fit: contain; background-color: #f5f7fb; }
 @media (max-width: 1199.98px) {
   .design-refresh .navbar-brand { margin-right: 20px; }
   .design-refresh .navbar .nav-link { padding-inline: 10px; }
@@ -248,7 +242,6 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
   .design-refresh .modal .modal-footer .btn { width: 100%; }
   .design-refresh .tutorial-modal .modal-content, .design-refresh .pricing-modal .modal-content { border-radius: 0; }
   .design-refresh .dogon-modal-title { font-size: 23px; }
-  .design-refresh .free-consultation-access { text-align: center; padding-top: 30px; }
   .design-refresh .whatsapp-floating-button { width: 48px; height: 48px; min-width: 48px; font-size: 25px; }
   .design-refresh .free-lookup { margin-block: 0; }
   .design-refresh .free-lookup h1 { font-size: 23px; }
@@ -285,8 +278,6 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
 .design-refresh .stats-card { background: #fff; }
 .design-refresh .traffic-indicator { display: inline-flex; gap: 9px; align-items: center; vertical-align: middle; }
 .design-refresh .traffic-caption { color: #50617a; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.design-refresh .free-lookup-result .traffic-indicator { flex-direction: column; gap: 15px; }
-.design-refresh .free-lookup-result .traffic-caption { font-size: 14px; }
 @media (max-width: 991.98px) {
   .design-refresh #mainNav > .d-flex { border-top-color: #e2e8f1; }
   .design-refresh .hero-section .row > .col-lg-7 { padding: 15px 0 24px !important; }

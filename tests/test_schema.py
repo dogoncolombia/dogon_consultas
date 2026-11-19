@@ -17,7 +17,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = {"users", "recargas", "balance_transactions", "people_records",
-          "query_history", "negative_reports"}
+          "query_history", "negative_reports", "free_report_requests"}
 
 
 def run(command, *, input=None):
@@ -106,7 +106,7 @@ def check_app_contract(sql):
                 for field in fields:
                     assert field in columns[table], f"Falta {table}.{field}, app.py:{node.lineno}"
                     checked.add((table, field))
-    assert used_tables == TABLES, used_tables
+    assert used_tables == TABLES - {"free_report_requests"}, used_tables
     print(f"OK: contrato de app.py: {len(used_tables)} tablas y {len(checked)} columnas usadas")
 
 
@@ -137,6 +137,7 @@ def main():
         sql("create role anon; create role authenticated; create role service_role bypassrls;", "postgres")
         sql("create database fresh; create database legacy;", "postgres")
         schema = (ROOT / "schema.sql").read_text(encoding="utf-8-sig")
+        free_report_migration = (ROOT / "migrar_consultas_gratuitas.sql").read_text(encoding="utf-8-sig")
         sql(schema)
         check_app_contract(sql)
         for table in sorted(TABLES):
@@ -203,14 +204,47 @@ def main():
         """)
         print("OK: registro, recargas, reporte sin documento, consulta, saldo, referencias y email unico")
 
+        sql("""
+        set role service_role;
+        do $$
+        declare
+            request_id uuid := '11111111-1111-1111-1111-111111111110';
+            browser uuid := '11111111-1111-1111-1111-111111111112';
+        begin
+            if submit_free_report_request(request_id, browser, 'Persona de prueba', '00123456',
+                '573001234567', 'prueba@example.invalid', 'abcd', 'abce') <> 'created' then
+                raise exception 'No se guardó la solicitud';
+            end if;
+            if submit_free_report_request(request_id, browser, 'Persona de prueba', '00123456',
+                '573001234567', 'prueba@example.invalid', 'abcd', 'abce') <> 'duplicate' then
+                raise exception 'El reintento creó otra solicitud';
+            end if;
+            if submit_free_report_request(gen_random_uuid(), gen_random_uuid(), 'Persona de prueba', '00123456',
+                '573001234567', 'prueba@example.invalid', 'abcd', 'abce') <> 'limited' then
+                raise exception 'El mismo celular admitió avisos duplicados';
+            end if;
+            if not exists(select 1 from free_report_requests where id = request_id
+                and reviewed_at is null and consent_version = 1
+                and encode(photo_front, 'hex') = 'abcd' and encode(photo_back, 'hex') = 'abce') then
+                raise exception 'No se guardaron ambas fotos y la autorización';
+            end if;
+            update free_report_requests set result='sin_reportes', reviewed_at=now(),
+                photo_front=null, photo_back=null where id=request_id and reviewed_at is null;
+        end $$;
+        reset role;
+        """)
+        print("OK: solicitud privada, fotos atómicas, límite por WhatsApp y cierre manual")
+
         def snapshot(db):
             return {t: json.loads(sql(f"select coalesce(jsonb_agg(to_jsonb(t) order by id), '[]') from public.{t} t;", db))
                     for t in sorted(TABLES)}
 
         before = snapshot("fresh")
+        sql(free_report_migration)
+        assert snapshot("fresh") == before, "La migración de consultas cambió registros existentes"
         sql(schema)
         assert snapshot("fresh") == before, "Reejecucion altero registros"
-        print("OK: segunda ejecucion conserva todos los registros de las seis tablas")
+        print("OK: segunda ejecucion conserva todos los registros")
         for role in ("anon", "authenticated"):
             for table in sorted(TABLES):
                 try:
@@ -219,12 +253,20 @@ def main():
                     assert "permission denied" in str(exc), exc
                 else:
                     raise AssertionError(f"{role} obtuvo acceso a {table}")
-        assert sql("select count(*) from pg_tables where schemaname='public' and rowsecurity;") == "6"
+        assert sql("select count(*) from pg_tables where schemaname='public' and rowsecurity;") == str(len(TABLES))
+        assert sql("""
+            select not has_function_privilege('anon', oid, 'EXECUTE')
+               and not has_function_privilege('authenticated', oid, 'EXECUTE')
+               and has_function_privilege('service_role', oid, 'EXECUTE')
+            from pg_proc where proname = 'submit_free_report_request';
+        """) == "t"
         print("OK: RLS activo, backend operativo, acceso directo anon/authenticated denegado")
         sql((ROOT / "verificar_base_datos.sql").read_text(encoding="utf-8-sig"))
 
         old = (ROOT / "tests/fixtures/schema_anterior.sql").read_text(encoding="utf-8-sig")
         sql(old, "legacy")
+        sql(free_report_migration, "legacy")
+        assert sql("select count(*) from public.free_report_requests;", "legacy") == "0"
         sql("""
             insert into users(id, full_name, email, password_hash, balance, is_active)
             values ('22222222-2222-2222-2222-222222222222','Anterior','anterior@example.invalid','hash-original',12345.67,true),
@@ -237,7 +279,7 @@ def main():
             values ('22222222-2222-2222-2222-222222222222','00123',400,1);
         """, "legacy")
         original = {t: json.loads(sql(f"select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.{t} t;", "legacy"))
-                    for t in sorted(TABLES - {"recargas"})}
+                    for t in sorted(TABLES - {"recargas", "free_report_requests"})}
         sql(schema, "legacy")
         migrated = snapshot("legacy")
         for table, rows in original.items():
