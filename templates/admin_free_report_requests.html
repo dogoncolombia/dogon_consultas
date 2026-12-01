@@ -3,15 +3,27 @@
 {% block content %}
 <section class="panel-card">
   <h1 class="h3 fw-bold mb-3">Solicitudes gratuitas</h1>
+  {% include '_pending_sections.html' %}
   <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Estado de solicitudes">
     <a class="btn {{ 'btn-primary' if not reviewed else 'btn-outline-primary' }}" href="{{ url_for('.review_queue') }}"{% if not reviewed %} aria-current="page"{% endif %}>Pendientes</a>
     <a class="btn {{ 'btn-primary' if reviewed else 'btn-outline-primary' }}" href="{{ url_for('.review_queue', estado='revisadas') }}"{% if reviewed %} aria-current="page"{% endif %}>Revisadas</a>
   </nav>
+  <form class="row g-2 align-items-end mb-4" method="get" action="{{ url_for('.review_queue') }}">
+    <div class="col-sm-8 col-md-6">
+      <label class="form-label" for="free-report-folio">Abrir por folio</label>
+      <input class="form-control" type="text" name="folio" id="free-report-folio"
+             maxlength="36" autocomplete="off" spellcheck="false" required>
+    </div>
+    {% if reviewed %}<input type="hidden" name="estado" value="revisadas">{% endif %}
+    <div class="col-sm-auto d-grid">
+      <button class="btn btn-outline-primary" type="submit">Abrir solicitud</button>
+    </div>
+  </form>
   <p class="text-muted">Horas de Colombia</p>
   {% if rows %}
   <div class="table-responsive">
     <table class="table align-middle">
-      <thead><tr><th scope="col">Solicitante</th><th scope="col">Recibida</th><th scope="col">{{ 'Resultado' if reviewed else 'Plazo de revisión' }}</th><th scope="col">Aviso de WhatsApp</th><th scope="col">Solicitud</th></tr></thead>
+      <thead><tr><th scope="col">Solicitante</th><th scope="col">Recibida</th><th scope="col">{{ 'Resultado' if reviewed else 'Plazo de revisión' }}</th><th scope="col">Confirmación al solicitante</th><th scope="col">Solicitud</th></tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>

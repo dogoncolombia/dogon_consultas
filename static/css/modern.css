@@ -46,7 +46,7 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
 .design-refresh .glass-list { font-size: 13px; line-height: 1.7; }
 .design-refresh .stats-card { border: 1px solid var(--design-line); border-radius: 12px; padding: 22px; box-shadow: none; }
 .design-refresh .stats-card::after { display: none; }
-.design-refresh .stats-label, .design-refresh .query-stat-label { font-size: 10px; font-weight: 650; letter-spacing: .06em; }
+.design-refresh .stats-label { font-size: 10px; font-weight: 650; letter-spacing: .06em; }
 .design-refresh .stats-value { font-size: 29px; font-weight: 750; }
 .design-refresh .section-title { font-size: 19px; font-weight: 700; }
 .design-refresh .section-subtitle, .design-refresh .panel-subtitle { font-size: 12px; color: var(--design-muted); }
@@ -55,7 +55,6 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
 .design-refresh .side-panel { padding: 22px; }
 .design-refresh .panel-title { font-size: 18px; font-weight: 700; }
 .design-refresh .ranking-item { border-radius: 10px; box-shadow: none; }
-.design-refresh .map-lock-card { border: 1px solid var(--design-line); border-radius: 16px; box-shadow: 0 8px 30px #1b35501a; }
 .design-refresh .metric-card { background: #1e3a66; padding: 25px; }
 .design-refresh .metric-card.light { background: #fff; }
 .design-refresh .metric-card h2 { font-size: 32px; font-weight: 750; margin-block: 14px; }
@@ -64,8 +63,6 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
 .design-refresh .list-row { gap: 15px; padding-block: 15px; font-size: 13px; border-color: var(--design-line); }
 .design-refresh .query-hero-card { padding: 26px; }
 .design-refresh .query-hero-card h2 { font-size: 27px; }
-.design-refresh .query-stat-card { border: 1px solid var(--design-line); border-radius: 10px; padding: 15px; background: #f8fafe; box-shadow: none; }
-.design-refresh .query-stat-value { font-weight: 650; }
 .design-refresh .query-search-box { border: 1px solid var(--design-line); border-radius: 12px; box-shadow: none; }
 .design-refresh .protocol-side-card { background: #1e3557; border-radius: 12px; box-shadow: none; padding: 18px; }
 .design-refresh .protocol-side-title { font-size: 18px; font-weight: 700; }
@@ -176,18 +173,9 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
   .design-refresh #map { height: 340px; }
   .design-refresh .selected-department-label { max-width: calc(100% - 65px); left: 10px; top: 10px; padding: 7px 10px; font-size: 10px; }
   .design-refresh .map-chip { font-size: 10px; }
-  .design-refresh .map-lock-card { width: calc(100% - 24px); padding: 22px 17px; }
-  .design-refresh .map-lock-actions { flex-direction: column; gap: 9px; }
-  .design-refresh .map-lock-actions .btn { width: 100%; }
-  .design-refresh .map-lock-title { font-size: 23px; }
-  .design-refresh .map-lock-text { font-size: 13px; }
   .design-refresh .query-hero-card h2 { font-size: 25px; }
   .design-refresh .query-hero-card > .d-flex > .badge { font-size: 12px !important; }
   .design-refresh .query-hero-card > .d-flex .text-muted { font-size: 13px; }
-  .design-refresh .query-stat-card { padding: 13px 15px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
-  .design-refresh .query-stat-card .query-stat-label { margin-bottom: 0; }
-  .design-refresh .query-stat-card .query-stat-value { font-size: 16px !important; }
-  .design-refresh .query-stat-card .query-stat-helper { grid-column: 1 / -1; margin-top: 0; font-size: 11px; }
   .design-refresh .protocol-side-title { font-size: 17px; }
   .design-refresh .protocol-mini-bubble .text { font-size: 12px; }
   .design-refresh .protocol-copy-btn { white-space: normal; font-size: 12px; }
@@ -327,6 +315,12 @@ body.design-refresh { background: #f5f7fb; color: var(--design-ink); font-family
     -webkit-tap-highlight-color: transparent;
   }
   .design-refresh .mobile-bottom-link i { font-size: 21px; line-height: 1; }
+  .design-refresh .mobile-bottom-nav.has-pending-shortcut {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .design-refresh .has-pending-shortcut .mobile-bottom-link {
+    font-size: clamp(9px, 2.7vw, 11px);
+  }
   .design-refresh .mobile-bottom-link:hover,
   .design-refresh .mobile-bottom-link:focus-visible,
   .design-refresh .mobile-bottom-link.active { color: #2859ce; background: #edf2fc; }

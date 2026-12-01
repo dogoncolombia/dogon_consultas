@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %} | Recargas pendientes{% endblock %}
 {% block content %}
+{% macro amount_cop(value) -%}
+  {%- set parts = "{:,.2f}".format(value or 0).split('.') -%}
+  ${{ parts[0].replace(',', '.') }}{% if parts[1] != '00' %},{{ parts[1] }}{% endif %}
+{%- endmacro %}
 
 <style>
   .admin-wrap{
@@ -146,8 +150,9 @@
 <section class="admin-wrap">
   <div class="admin-header">
     <h1 class="admin-title">Recargas pendientes</h1>
-    <p class="admin-subtitle">Aprueba o rechaza manualmente las transferencias iniciales de activación.</p>
+    <p class="admin-subtitle">Revisa el pago antes de aprobar una recarga de saldo o de activación.</p>
   </div>
+  {% include '_pending_sections.html' %}
 
   {% if items and items|length > 0 %}
     <div class="admin-grid">
@@ -169,31 +174,33 @@
 
             <div class="admin-info-box">
               <div class="admin-label">Valor</div>
-              <div class="admin-value">${{ "{:,.0f}".format(item.valor) }}</div>
+              <div class="admin-value">{{ amount_cop(item.valor) }}</div>
             </div>
 
             <div class="admin-info-box">
-              <div class="admin-label">Usuario ID</div>
-              <div class="admin-value">{{ item.user_id }}</div>
+              <div class="admin-label">Solicitud</div>
+              <div class="admin-value">#{{ item.id }} · {{ 'Activación' if item.tipo == 'recarga_inicial' else 'Saldo' }}</div>
             </div>
 
             <div class="admin-info-box">
               <div class="admin-label">Fecha solicitud</div>
-              <div class="admin-value">{{ item.created_at }}</div>
+              <div class="admin-value">{{ item.created_at | report_time }}</div>
             </div>
           </div>
 
           <div class="admin-actions">
             <form method="post" action="{{ url_for('aprobar_recarga', recarga_id=item.id) }}">
+              <input type="hidden" name="token" value="{{ review_token }}">
               <button type="submit" class="btn-approve">
-                <i class="bi bi-check2-circle me-1"></i>
-                Aprobar y activar
+                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+                {{ 'Aprobar y activar' if item.tipo == 'recarga_inicial' else 'Aprobar recarga' }}
               </button>
             </form>
 
             <form method="post" action="{{ url_for('rechazar_recarga', recarga_id=item.id) }}">
+              <input type="hidden" name="token" value="{{ review_token }}">
               <button type="submit" class="btn-reject">
-                <i class="bi bi-x-circle me-1"></i>
+                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>
                 Rechazar
               </button>
             </form>
@@ -204,7 +211,7 @@
   {% else %}
     <div class="empty-box">
       <h4 class="fw-bold mb-2">No hay recargas pendientes</h4>
-      <p class="mb-0">Cuando un usuario nuevo se registre y quede pendiente de pago, aparecerá aquí.</p>
+      <p class="mb-0">Las solicitudes de recarga y activación por revisar aparecerán aquí.</p>
     </div>
   {% endif %}
 </section>
@@ -238,10 +245,10 @@
                                 <td>#{{ item.id }}</td>
                                 <td>{{ item.user.full_name if item.user else 'Sin usuario' }}</td>
                                 <td>{{ item.user.email if item.user else '-' }}</td>
-                                <td>${{ "{:,.0f}".format(item.valor or 0) }}</td>
+                                <td>{{ amount_cop(item.valor) }}</td>
                                 <td>
                                     {% if item.approved_at %}
-                                        {{ item.approved_at.replace('T', ' ')[:19] }}
+                                        {{ item.approved_at | report_time }}
                                     {% else %}
                                         -
                                     {% endif %}

@@ -118,6 +118,7 @@
 .pqrsf-submit .btn i { margin-right: .3rem; }
 
 .pqrsf-receipt { max-width: 36rem; margin: 1rem auto; text-align: center; }
+.pqrsf-draft { text-align: left; }
 .pqrsf-receipt p { color: #465772; }
 .pqrsf-receipt-icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin: 0 auto 1rem; border-radius: 1rem; background: #e4f5ee; color: #137354; font-size: 1.8rem; }
 .pqrsf-reference { display: grid; gap: .25rem; margin: 1.25rem 0; padding: .85rem; border-radius: .75rem; background: #f0f5ff; }

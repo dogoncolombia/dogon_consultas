@@ -3,7 +3,7 @@ from hmac import compare_digest
 from io import BytesIO
 import re
 from urllib.parse import urlencode
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from flask import (
@@ -14,7 +14,7 @@ from itsdangerous import BadData, URLSafeTimedSerializer
 from PIL import Image, ImageOps
 from postgrest.exceptions import APIError
 
-from services.notifications import send_free_report_receipt
+from services.notifications import dogon_admin_whatsapp_number, send_free_report_admin_notice, send_free_report_receipt
 
 
 TABLE = "free_report_requests"
@@ -28,7 +28,7 @@ RESULTS = {
 }
 RECEIPT_STATES = {
     "aceptado": "Aceptado por WhatsApp",
-    "sin_configurar": "WhatsApp sin configurar",
+    "sin_configurar": "Sin confirmación automática",
     "fallido": "Rechazado por WhatsApp",
     "sin_confirmar": "Sin confirmación de envío",
 }
@@ -83,6 +83,47 @@ def create_free_reports_blueprint(get_db, get_user, admin_required):
         flash("Adjunta dos fotos de hasta 5 MB cada una.", "warning")
         return redirect(url_for(".request_form"), code=303)
 
+    def manual_whatsapp_url(reference):
+        phone = dogon_admin_whatsapp_number()
+        if not phone:
+            return None
+        message = f"Hola, envié una solicitud gratuita en Dogon.\nFolio: {reference}"
+        public_url = current_app.config["DOGON_PUBLIC_URL"].rstrip("/")
+        if re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?", public_url):
+            case_path = url_for(".review_case", case_id=reference)
+            message += f"\nRevisar solicitud: {public_url}{case_path}"
+        return f"https://wa.me/{phone}?{urlencode({'text': message})}"
+
+    @bp.get("/reportados/gratis/comprobante")
+    def request_receipt():
+        browser_id = session.get("free_reports_browser")
+        if not browser_id:
+            flash("No encontramos un comprobante en este navegador.", "info")
+            return redirect(url_for(".request_form"))
+
+        folio = request.args.get("folio", type=UUID)
+        if folio is None and "folio" in request.args:
+            abort(404)
+        try:
+            query = get_db().table(TABLE).select("id").eq("browser_id", browser_id)
+            if folio is not None:
+                query = query.eq("id", str(folio))
+            rows = query.order("created_at", desc=True).limit(1).execute().data or []
+        except Exception:
+            current_app.logger.warning("No se pudo cargar el comprobante de consulta gratuita.")
+            abort(503)
+        if not rows:
+            if folio is not None:
+                abort(404)
+            flash("No encontramos un comprobante en este navegador.", "info")
+            return redirect(url_for(".request_form"))
+
+        reference = rows[0]["id"]
+        return render_template(
+            "free_report_lookup.html", receipt=reference,
+            whatsapp_notice_url=manual_whatsapp_url(reference),
+        )
+
     @bp.route("/reportados/gratis", methods=["GET", "POST"])
     def request_form():
         browser_id = session.get("free_reports_browser")
@@ -90,20 +131,20 @@ def create_free_reports_blueprint(get_db, get_user, admin_required):
             browser_id = session["free_reports_browser"] = str(uuid4())
         signer = URLSafeTimedSerializer(current_app.secret_key, salt="free-report-request")
         if request.method == "GET":
-            receipt = session.pop("free_reports_receipt", None)
             return render_template(
                 "free_report_lookup.html", fields={},
-                token=signer.dumps([browser_id, str(uuid4())]), receipt=receipt,
+                token=signer.dumps([browser_id, str(uuid4())]),
             )
 
         token = request.form.get("token", "")
         fields = {key: request.form.get(key, "").strip()[:limit + 1]
                   for key, limit in FIELD_LIMITS.items()}
 
-        def form_error(message, status=400):
+        def form_error(message, status=400, *, reattach_photos=True):
             return render_template(
                 "free_report_lookup.html", fields=fields, token=token,
                 consent=request.form.get("consent") == "yes", error=message,
+                reattach_photos=reattach_photos,
             ), status
 
         try:
@@ -164,19 +205,36 @@ def create_free_reports_blueprint(get_db, get_user, admin_required):
             current_app.logger.warning("No se pudo guardar la solicitud (%s).", type(error).__name__)
             return form_error("No pudimos confirmar la solicitud. Intenta enviarla de nuevo.", 503)
         if saved == "limited":
-            return form_error("Se alcanzó el límite de envíos. Intenta nuevamente más tarde.", 429)
+            since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+            try:
+                existing = (
+                    db.table(TABLE).select("id").eq("browser_id", browser_id)
+                    .eq("document_number", document).eq("phone", phone_number)
+                    .gte("created_at", since).order("created_at", desc=True).limit(1).execute().data
+                )
+            except Exception:
+                current_app.logger.warning("No se pudo recuperar el comprobante de la consulta anterior.")
+                existing = []
+            if existing:
+                return redirect(url_for(".request_receipt", folio=existing[0]["id"]), code=303)
+            return form_error(
+                "Se alcanzó el límite de envíos en 24 horas. Intenta más tarde.",
+                429, reattach_photos=False,
+            )
         if saved not in ("created", "duplicate"):
             return form_error("No pudimos confirmar la solicitud. Intenta enviarla de nuevo.", 503)
 
         if saved == "created":
+            admin_notice_status = send_free_report_admin_notice(reference)
+            if admin_notice_status == "sin_configurar":
+                current_app.logger.info("El aviso administrativo de consultas gratuitas no está configurado.")
             receipt_status = send_free_report_receipt(phone_number, reference)
             try:
                 (db.table(TABLE).update({"receipt_status": receipt_status}, returning="minimal")
                  .eq("id", reference).execute())
             except Exception:
                 current_app.logger.warning("No se pudo guardar el estado del aviso de consulta.")
-        session["free_reports_receipt"] = reference
-        return redirect(url_for(".request_form"), code=303)
+        return redirect(url_for(".request_receipt", folio=reference), code=303)
 
     def check_active_admin():
         try:
@@ -191,6 +249,15 @@ def create_free_reports_blueprint(get_db, get_user, admin_required):
     def review_queue():
         check_active_admin()
         reviewed = request.args.get("estado") == "revisadas"
+        folio = request.args.get("folio", "").strip()
+        if folio:
+            try:
+                case_id = UUID(folio)
+            except ValueError:
+                flash("Ingresa el folio completo que aparece en la solicitud.", "warning")
+            else:
+                return redirect(url_for(".review_case", case_id=case_id))
+
         page = max(1, min(request.args.get("pagina", 1, type=int), 100_000))
         start = (page - 1) * 20
         try:
@@ -209,8 +276,9 @@ def create_free_reports_blueprint(get_db, get_user, admin_required):
         )
 
     @bp.route("/admin/consultas-gratis/<uuid:case_id>", methods=["GET", "POST"])
-    @admin_required
     def review_case(case_id):
+        if not session.get("user_id"):
+            return redirect(url_for("login", solicitud_gratis=case_id))
         check_active_admin()
         reference = str(case_id)
         if request.method == "POST":

@@ -28,35 +28,44 @@
     height: 100%;
   }
 
-  .query-stat-card{
-    background: #fff;
-    border-radius: 20px;
-    padding: 18px;
-    border: 1px solid rgba(148,163,184,.14);
-    box-shadow: 0 10px 24px rgba(15,23,42,.05);
-    height: 100%;
+  .query-filter-alert{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #eac887;
+    border-radius: 10px;
+    background: #fff7e6;
+    color: #693d08;
+    font-size: 14px;
+    scroll-margin-top: 96px;
   }
 
-  .query-stat-label{
-    font-size: 12px;
-    color: #64748b;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: .04em;
-    margin-bottom: 8px;
+  .query-filter-alert[hidden]{
+    display: none;
   }
 
-  .query-stat-value{
-    font-size: 28px;
-    font-weight: 800;
-    color: #0f172a;
-    line-height: 1;
+  .query-filter-alert-icon{
+    display: grid;
+    flex: 0 0 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 8px;
+    background: #ffebc5;
   }
 
-  .query-stat-helper{
-    font-size: 12px;
-    color: #94a3b8;
-    margin-top: 10px;
+  @media (max-width: 767.98px){
+    .design-refresh .query-hero-card{
+      padding: 16px;
+    }
+
+    .query-search-box{
+      padding: 14px;
+    }
+
+    .design-refresh .query-search-box .form-control{
+      font-size: 16px;
+    }
   }
 
   .protocol-side-card{
@@ -674,64 +683,52 @@
     </span>
   </div>
 
-  <div class="row g-3 mb-3">
-    <div class="col-md-4">
-      <div class="query-stat-card">
-        <div class="query-stat-label">Filtro 1</div>
-        <div class="query-stat-value" style="font-size:22px;">Cédula</div>
-        <div class="query-stat-helper">Consulta por número completo o parcial.</div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="query-stat-card">
-        <div class="query-stat-label">Filtro 2</div>
-        <div class="query-stat-value" style="font-size:22px;">Teléfono</div>
-        <div class="query-stat-helper">Cruza coincidencias con el número registrado.</div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="query-stat-card">
-        <div class="query-stat-label">Filtro 3</div>
-        <div class="query-stat-value" style="font-size:22px;">Nombre completo</div>
-        <div class="query-stat-helper">Puedes combinarlo con cédula o teléfono.</div>
-      </div>
-    </div>
-  </div>
-
   <div class="row g-3 align-items-stretch">
     <div class="col-xl-8">
       <div class="query-search-box">
-        <form method="post" class="row g-3 align-items-end" id="dogonSearchForm">
+        <h3 class="h6 fw-bold mb-1" id="query-search-title">Buscar reportes</h3>
+        <p class="text-muted small mb-3" id="query-search-help">Ingresa la cédula completa o el número de teléfono. Agrega el nombre para afinar la búsqueda.</p>
+        <div class="query-filter-alert mb-3" id="queryFilterAlert" role="alert" tabindex="-1"{% if not filter_error %} hidden{% endif %}>
+          <span class="query-filter-alert-icon"><i class="bi bi-shield-exclamation" aria-hidden="true"></i></span>
+          <div>
+            <strong class="d-block">Revisa los filtros</strong>
+            <span id="queryFilterMessage">{{ filter_messages[filter_error] if filter_error else '' }}</span>
+          </div>
+        </div>
+        <form method="post" class="row g-3 align-items-end" id="dogonSearchForm" autocomplete="off"
+              aria-labelledby="query-search-title" aria-describedby="query-search-help">
           <div class="col-md-6 col-xl-4">
-            <label class="form-label fw-semibold text-muted small mb-2">Cédula</label>
+            <label for="query-document" class="form-label mb-2">Cédula</label>
             <input
               type="text"
               name="document"
-              class="form-control form-control-lg"
-              value="{{ search_filters.document if search_filters is defined else '' }}"
-              placeholder="Ejemplo: 1001001001"
+              id="query-document"
+              class="form-control"
+              value="{{ search_filters.document }}"
+              placeholder="1001001001"
               inputmode="numeric"
             >
           </div>
           <div class="col-md-6 col-xl-4">
-            <label class="form-label fw-semibold text-muted small mb-2">Número de teléfono</label>
+            <label for="query-phone" class="form-label mb-2">Número de teléfono</label>
             <input
-              type="text"
+              type="tel"
               name="phone"
-              class="form-control form-control-lg"
-              value="{{ search_filters.phone if search_filters is defined else '' }}"
-              placeholder="Ejemplo: 3001112233"
-              inputmode="tel"
+              id="query-phone"
+              class="form-control"
+              value="{{ search_filters.phone }}"
+              placeholder="3001112233"
             >
           </div>
           <div class="col-xl-4">
-            <label class="form-label fw-semibold text-muted small mb-2">Nombre completo</label>
+            <label for="query-name" class="form-label mb-2">Nombre completo <span class="text-muted fw-normal">(opcional)</span></label>
             <input
               type="text"
               name="full_name"
-              class="form-control form-control-lg"
-              value="{{ search_filters.full_name if search_filters is defined else search_term }}"
-              placeholder="Ejemplo: Carlos"
+              id="query-name"
+              class="form-control"
+              value="{{ search_filters.full_name }}"
+              placeholder="Carlos Pérez"
             >
           </div>
           <div class="col-12 d-grid">
@@ -1080,9 +1077,14 @@
     const copyFeedbackModal = document.getElementById("copyFeedbackModal");
     const copyFeedbackSidebar = document.getElementById("copyFeedbackSidebar");
     const queryLoadingOverlay = document.getElementById("queryLoadingOverlay");
+    const filterAlert = document.getElementById("queryFilterAlert");
+    const filterMessage = document.getElementById("queryFilterMessage");
+    const filterMessages = {{ filter_messages|tojson }};
 
     let allowSubmit = false;
     let protocolModal = null;
+
+    if (!filterAlert.hidden) filterAlert.focus();
 
     if (modalEl && typeof bootstrap !== "undefined") {
       protocolModal = new bootstrap.Modal(modalEl, {
@@ -1154,31 +1156,39 @@
     }
 
     if (searchForm) {
+      searchForm.addEventListener("input", function () {
+        filterAlert.hidden = true;
+      });
+
       searchForm.addEventListener("submit", function (e) {
-        const filterInputs = searchForm.querySelectorAll('input[name="document"], input[name="phone"], input[name="full_name"]');
-        const hasFilterValue = Array.from(filterInputs).some((input) => input.value.trim());
+        const documentNumber = searchForm.elements.namedItem("document").value.trim();
+        const phone = searchForm.elements.namedItem("phone").value.trim();
+        const fullName = searchForm.elements.namedItem("full_name").value.trim();
 
-        if (!hasFilterValue) {
+        let filterError;
+        if (!documentNumber && !phone) {
+          filterError = fullName ? "name_only" : "identifier";
+        } else if (documentNumber && !/^[0-9]+$/.test(documentNumber)) {
+          filterError = "document";
+        } else if (phone && (!/^\+?[0-9(). -]+$/.test(phone) || !/[0-9]/.test(phone))) {
+          filterError = "phone";
+        }
+
+        if (filterError) {
+          e.preventDefault();
+          filterMessage.textContent = filterMessages[filterError];
+          filterAlert.hidden = false;
+          filterAlert.focus();
           return;
         }
 
-        if (allowSubmit) {
-          showQueryLoading();
-          return;
-        }
-
-        const alreadySeen = localStorage.getItem("dogon_protocol_notice_seen");
-
-        if (alreadySeen === "1") {
+        if (allowSubmit || !protocolModal || localStorage.getItem("dogon_protocol_notice_seen") === "1") {
           showQueryLoading();
           return;
         }
 
         e.preventDefault();
-
-        if (protocolModal) {
-          protocolModal.show();
-        }
+        protocolModal.show();
       });
     }
 
@@ -1192,8 +1202,7 @@
         }
 
         setTimeout(() => {
-          showQueryLoading();
-          searchForm.submit();
+          searchForm.requestSubmit();
         }, 180);
       });
     }

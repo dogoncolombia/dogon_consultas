@@ -1,12 +1,14 @@
 """Offline data for UI regression checks. Never opens the production database."""
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import importlib.util
 import os
 from pathlib import Path
+import re
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -43,8 +45,13 @@ class Database:
     def rpc(self, name, payload):
         assert name == "submit_free_report_request"
         rows = self.tables["free_report_requests"]
-        if any(row["id"] == payload["p_id"] for row in rows):
+        if any(row["id"] == payload["p_id"] and row["browser_id"] == payload["p_browser_id"] for row in rows):
             return SimpleNamespace(execute=lambda: SimpleNamespace(data="duplicate"))
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        recent = [row for row in rows if datetime.fromisoformat(row["created_at"]) > cutoff]
+        if (any(row["phone"] == payload["p_phone"] for row in recent)
+                or sum(row["browser_id"] == payload["p_browser_id"] for row in recent) >= 3):
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data="limited"))
         row = {key.removeprefix("p_"): value for key, value in payload.items()}
         row.update(
             photo_front="\\x" + row["photo_front"], photo_back="\\x" + row["photo_back"],
@@ -85,8 +92,8 @@ class Query:
         return self
 
     def ilike(self, key, value):
-        needle = value.strip("%").casefold()
-        self.filters.append(lambda row: needle in str(row.get(key) or "").casefold())
+        pattern = re.compile(re.escape(value).replace("%", ".*").replace("_", "."), re.IGNORECASE | re.DOTALL)
+        self.filters.append(lambda row: row.get(key) is not None and pattern.fullmatch(str(row[key])))
         return self
 
     def in_(self, key, values):
@@ -113,8 +120,9 @@ class Query:
         self.start, self.end = start, end
         return self
 
-    def insert(self, payload):
+    def insert(self, payload, *, returning="representation"):
         self.mode, self.payload = "insert", payload
+        self.returning = returning
         return self
 
     def update(self, payload, **kwargs):
@@ -125,8 +133,12 @@ class Query:
         rows = [r for r in self.db.tables[self.name] if all(f(r) for f in self.filters)]
         total = len(rows)
         if self.mode == "insert":
-            self.db.tables[self.name].append(deepcopy(self.payload))
-            return SimpleNamespace(data=[deepcopy(self.payload)])
+            row = deepcopy(self.payload)
+            if self.name in {"negative_reports", "users"}:
+                row.setdefault("id", str(uuid4()))
+                row.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+            self.db.tables[self.name].append(row)
+            return SimpleNamespace(data=[deepcopy(row)] if self.returning == "representation" else [])
         if self.mode == "update":
             for row in rows:
                 row.update(self.payload)

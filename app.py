@@ -1,13 +1,21 @@
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from hmac import compare_digest
+from io import BytesIO
+import json
+from pathlib import Path
+import unicodedata
 import uuid
 import os
 import re
 from urllib.parse import quote_plus
+import click
 from dotenv import load_dotenv
+from postgrest.exceptions import APIError
 from supabase import create_client, Client
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -15,17 +23,22 @@ from flask import jsonify, request
 
 from flask import (
     Flask,
+    abort,
     flash,
     jsonify,
+    make_response,
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
+from services.admin_accounts import can_manage_recharges, create_admin_account
+from services.attachments import read_document
 from services.free_report_requests import create_free_reports_blueprint
 from services.payments import create_wompi_checkout, process_wompi_webhook
 from services.pqrsf import pqrsf
@@ -40,10 +53,88 @@ if not SUPABASE_URL or not SUPABASE_KEY:
     raise ValueError("Faltan SUPABASE_URL o SUPABASE_KEY en el .env")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+QUERY_FILTER_MESSAGES = {
+    "identifier": "Ingresa la cédula completa o el número de teléfono.",
+    "name_only": "Por seguridad y exactitud, se debe ingresar mínimo la cédula.",
+    "document": "Ingresa la cédula completa, usando solo números.",
+    "phone": "Ingresa un número de teléfono válido.",
+}
+
+
+def report_phone_key(phone: str) -> str:
+    digits = re.sub(r"[^0-9]", "", phone)
+    if len(digits) == 12 and digits.startswith("57"):
+        return digits[2:]
+    if len(digits) == 14 and digits.startswith("0057"):
+        return digits[4:]
+    return digits
+
+
+def report_name_key(name: str) -> str:
+    normalized = unicodedata.normalize("NFD", name.casefold())
+    without_accents = "".join(char for char in normalized if not unicodedata.combining(char))
+    return " ".join(without_accents.split())
+
+
+def department_key(name: str) -> str:
+    normalized = unicodedata.normalize("NFD", name.casefold())
+    return "".join(char for char in normalized if char.isascii() and char.isalnum())
+
+
 def create_app() -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config)
     app.register_blueprint(pqrsf)
+
+    @app.cli.command("crear-admin")
+    @click.option("--correo", prompt="Correo del administrador")
+    @click.option("--nombre", default="Administrador Dogon", show_default=True)
+    def create_admin_command(correo, nombre):
+        """Crear una cuenta administradora activa en la base de Dogon."""
+        password = click.prompt("Contraseña", hide_input=True, confirmation_prompt=True)
+        try:
+            create_admin_account(get_supabase(), correo, nombre, password)
+        except ValueError as error:
+            raise click.ClickException(str(error)) from None
+        except Exception:
+            raise click.ClickException("No se pudo confirmar la creación en Supabase.") from None
+        click.echo("Cuenta administradora creada.")
+
+    location_file = Path(app.static_folder) / "data" / "colombia_locations.json"
+    public_department_keys = {
+        department_key(name): department_key(name)
+        for name in json.loads(location_file.read_text(encoding="utf-8"))
+    }
+    public_department_keys["bogota"] = "bogotadc"
+    public_department_keys["sanandres"] = "archipielagodesanandresprovidenciaysantacatalina"
+
+    def public_map_summary():
+        counts = Counter()
+        total = 0
+        page_size = 1000
+        page_start = 0
+        sb = get_supabase()
+
+        while True:
+            response = (
+                sb.table("negative_reports")
+                .select("department")
+                .eq("status", "activo")
+                .order("id")
+                .range(page_start, page_start + page_size - 1)
+                .execute()
+            )
+            rows = response.data or []
+            total += len(rows)
+            for row in rows:
+                key = public_department_keys.get(department_key(row.get("department") or ""))
+                if key:
+                    counts[key] += 1
+
+            if len(rows) < page_size:
+                return total, dict(counts)
+            page_start += page_size
 
     @app.template_filter("money")
     def money_format(value):
@@ -453,7 +544,10 @@ def create_app() -> Flask:
         sb = get_supabase()
         resp = (
             sb.table("negative_reports")
-            .select("*")
+            .select(
+                "id, target_document, target_name, phone, address, department, "
+                "city, lat, lng, reason, details, status, created_by, created_at"
+            )
             .eq("target_document", doc)
             .eq("status", "activo")
             .order("created_at", desc=True)
@@ -469,6 +563,7 @@ def create_app() -> Flask:
         return {
             "app_name": app.config["APP_NAME"],
             "current_user": current_user,
+            "recharge_manager": can_manage_recharges(current_user),
             "query_cost": app.config["QUERY_COST"],
             "wallet_balance": wallet_balance,
         }
@@ -482,25 +577,19 @@ def create_app() -> Flask:
             "Historial de movimientos y consumos",
             "Base lista para integrar Wompi y Twilio",
         ]
-        public_report_count = 0
-
-        try:
-            count_resp = get_supabase().table("negative_reports") \
-                .select("id") \
-                .eq("status", "activo") \
-                .execute()
-            public_report_count = len(count_resp.data or [])
-        except Exception:
-            public_report_count = 0
+        public_report_count, public_department_counts = None, {}
+        if not session.get("user_id"):
+            try:
+                public_report_count, public_department_counts = public_map_summary()
+            except Exception:
+                app.logger.exception("Error al cargar el resumen público de reportes")
 
         return render_template(
             "index.html",
             features=features,
-            public_report_count=public_report_count
+            public_report_count=public_report_count,
+            public_department_counts=public_department_counts,
         )
-
-    DOGON_ADMIN_WHATSAPP = os.getenv("DOGON_ADMIN_WHATSAPP", "573145855142")
-
 
     def normalize_whatsapp(number: str) -> str:
         return "".join(ch for ch in str(number) if ch.isdigit())
@@ -540,7 +629,7 @@ def create_app() -> Flask:
 
 
     def build_whatsapp_url(user, amount=8000):
-        admin_number = normalize_whatsapp(DOGON_ADMIN_WHATSAPP)
+        admin_number = normalize_whatsapp(app.config["DOGON_ADMIN_WHATSAPP"])
 
         mensaje = (
             "Hola, deseo confirmar mi depósito para activar mi cuenta en Dogon.%0A%0A"
@@ -566,6 +655,21 @@ def create_app() -> Flask:
                 return redirect(url_for("index"))
 
             return view_func(*args, **kwargs)
+        return wrapper
+
+    def recharge_admin_required(view_func):
+        @wraps(view_func)
+        def wrapper(*args, **kwargs):
+            if app.secret_key in (None, "", "dev-secret-change-me"):
+                abort(503)
+            user_id = session.get("user_id")
+            if not user_id:
+                return redirect(url_for("login"))
+            if not can_manage_recharges(get_user_by_id(user_id)):
+                abort(403)
+            response = make_response(view_func(*args, **kwargs))
+            response.headers["Cache-Control"] = "no-store"
+            return response
         return wrapper
 
 
@@ -688,6 +792,10 @@ def create_app() -> Flask:
             session["rol"] = user.get("rol", "usuario")
 
             flash("Bienvenido a Dogon.", "success")
+            if user.get("rol") == "admin":
+                case_id = request.args.get("solicitud_gratis", type=uuid.UUID)
+                if case_id is not None:
+                    return redirect(url_for("free_reports.review_case", case_id=case_id))
             return redirect(url_for("index"))
 
         return render_template("auth/login.html")
@@ -696,6 +804,7 @@ def create_app() -> Flask:
     # ADMIN - VER RECARGAS PENDIENTES + HISTORIAL DE APROBACIONES
     # =========================================================
     @app.route("/admin/recargas/pendientes")
+    @recharge_admin_required
     def admin_recargas_pendientes():
         # Recargas pendientes
         recargas_pendientes_res = (
@@ -762,136 +871,59 @@ def create_app() -> Flask:
                 "approved_by_user": users_map.get(recarga.get("approved_by"))
             })
 
+        if "recharge_review_token" not in session:
+            session["recharge_review_token"] = uuid.uuid4().hex
         return render_template(
             "admin_recargas_pendientes.html",
             items=items,
-            historial_aprobaciones=historial_aprobaciones
+            historial_aprobaciones=historial_aprobaciones,
+            review_token=session["recharge_review_token"],
         )
 
 
-    # =========================================================
-    # ADMIN - APROBAR RECARGA
-    # =========================================================
+    def resolve_recharge(recarga_id, decision):
+        token = session.get("recharge_review_token")
+        submitted = request.form.get("token", "")
+        if not token or not compare_digest(token.encode(), submitted.encode()):
+            abort(400)
+
+        try:
+            result = get_supabase().rpc("resolver_recarga_dogon", {
+                "p_recarga_id": recarga_id,
+                "p_admin_id": session["user_id"],
+                "p_decision": decision,
+            }).execute().data
+        except APIError as error:
+            if error.code in {"PGRST202", "42883"}:
+                flash("La aprobación requiere instalar migrar_aprobacion_recargas.sql en Supabase.", "warning")
+            else:
+                app.logger.warning("Supabase no pudo procesar la recarga (%s).", error.code)
+                flash("No se pudo confirmar la operación. Revisa el estado de la recarga.", "danger")
+        except Exception:
+            app.logger.warning("No se pudo confirmar la operación de recarga con Supabase.")
+            flash("No se pudo confirmar la operación. Revisa el estado de la recarga.", "danger")
+        else:
+            if result == "sin_permiso":
+                abort(403)
+            messages = {
+                "aprobada": ("Recarga aprobada. El saldo fue abonado.", "success"),
+                "rechazada": ("Recarga rechazada.", "warning"),
+                "no_encontrada": ("Recarga no encontrada.", "warning"),
+                "ya_procesada": ("Esta recarga ya fue procesada.", "info"),
+                "valor_invalido": ("La recarga tiene un valor inválido.", "warning"),
+            }
+            flash(*messages.get(result, ("No fue posible procesar la recarga.", "danger")))
+        return redirect(url_for("admin_recargas_pendientes"), code=303)
+
     @app.route("/admin/recargas/<int:recarga_id>/aprobar", methods=["POST"])
+    @recharge_admin_required
     def aprobar_recarga(recarga_id):
-        recarga = get_recarga_by_id(recarga_id)
+        return resolve_recharge(recarga_id, "aprobar")
 
-        if not recarga:
-            flash("Recarga no encontrada.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        if recarga["estado"] != "pendiente":
-            flash("Esta recarga ya fue procesada.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        user = get_user_by_id(recarga["user_id"])
-        if not user:
-            flash("Usuario no encontrado.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        try:
-            valor_pendiente = int(recarga.get("valor") or 0)
-            saldo_actual = int(user.get("saldo") or user.get("balance") or 0)
-            nuevo_saldo = saldo_actual + valor_pendiente
-
-            # 1. Actualizar saldo del usuario
-            user_update = (
-                supabase.table("users")
-                .update({
-                    "saldo": nuevo_saldo,
-                    "balance": nuevo_saldo,   # compatibilidad temporal
-                    "activo": True,
-                    "estado_cuenta": "activo"
-                })
-                .eq("id", user["id"])
-                .execute()
-            )
-
-            if not user_update.data:
-                raise Exception("No fue posible actualizar el saldo del usuario.")
-
-            # 2. Marcar recarga como aprobada
-            recarga_update = (
-                supabase.table("recargas")
-                .update({
-                    "estado": "aprobado",
-                    "approved_by": session.get("user_id"),
-                    "approved_at": datetime.utcnow().isoformat(),
-                    "observacion": f"Recarga aprobada. Valor abonado: {valor_pendiente}"
-                })
-                .eq("id", recarga_id)
-                .execute()
-            )
-
-            if not recarga_update.data:
-                raise Exception("No fue posible marcar la recarga como aprobada.")
-
-            # 3. Registrar movimiento en historial
-            tx_insert = (
-                supabase.table("balance_transactions")
-                .insert({
-                    "user_id": user["id"],
-                    "amount": valor_pendiente,
-                    "transaction_type": "recharge_approved",
-                    "description": "Recarga aprobada",
-                    "reference": f"recarga_{recarga_id}"
-                })
-                .execute()
-            )
-
-            if not tx_insert.data:
-                raise Exception("No fue posible registrar el movimiento de saldo.")
-
-            flash(
-                f"Recarga aprobada correctamente. Se abonaron ${valor_pendiente:,.0f} a {user['full_name']}.",
-                "success"
-            )
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        except Exception as e:
-            flash(f"No fue posible aprobar la recarga: {str(e)}", "danger")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-    # =========================================================
-    # ADMIN - RECHAZAR RECARGA
-    # =========================================================
     @app.route("/admin/recargas/<int:recarga_id>/rechazar", methods=["POST"])
+    @recharge_admin_required
     def rechazar_recarga(recarga_id):
-        recarga = get_recarga_by_id(recarga_id)
-
-        if not recarga:
-            flash("Recarga no encontrada.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        if recarga["estado"] != "pendiente":
-            flash("Esta recarga ya fue procesada.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        user = get_user_by_id(recarga["user_id"])
-        if not user:
-            flash("Usuario no encontrado.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        try:
-            supabase.table("recargas").update({
-                "estado": "rechazado",
-                "approved_by": session.get("user_id"),
-                "rejected_at": datetime.utcnow().isoformat(),
-                "observacion": "Recarga rechazada por admin"
-            }).eq("id", recarga_id).execute()
-
-            supabase.table("users").update({
-                "activo": False,
-                "estado_cuenta": "pendiente_pago"
-            }).eq("id", user["id"]).execute()
-
-            flash(f"Recarga rechazada para {user['full_name']}.", "warning")
-            return redirect(url_for("admin_recargas_pendientes"))
-
-        except Exception as e:
-            flash(f"No fue posible rechazar la recarga: {str(e)}", "danger")
-            return redirect(url_for("admin_recargas_pendientes"))
-
+        return resolve_recharge(recarga_id, "rechazar")
 
     @app.route("/logout")
     def logout():
@@ -938,7 +970,7 @@ def create_app() -> Flask:
         )
         report_resp = (
             sb.table("negative_reports")
-            .select("*")
+            .select("id")
             .eq("created_by", user["id"])
             .order("created_at", desc=True)
             .limit(5)
@@ -1095,7 +1127,7 @@ def create_app() -> Flask:
             flash("Solicitud no encontrada.", "warning")
             return redirect(url_for("wallet"))
 
-        admin_phone = "573000000000"  # <-- CAMBIA ESTE NÚMERO
+        admin_phone = normalize_whatsapp(app.config["DOGON_ADMIN_WHATSAPP"])
 
         mensaje = (
             f"Hola, quiero confirmar una recarga de saldo.%0A"
@@ -1113,31 +1145,6 @@ def create_app() -> Flask:
             recarga=recarga,
             whatsapp_url=whatsapp_url
         )
-
-    @app.route("/saldo/recarga-demo", methods=["POST"])
-    @login_required
-    def recharge_demo():
-        user = get_user_by_id(session["user_id"])
-        amount = to_decimal(request.form.get("amount", "0"))
-
-        if amount < Decimal(str(app.config["RECHARGE_MIN_AMOUNT"])):
-            flash(
-                f"La recarga mínima es de ${app.config['RECHARGE_MIN_AMOUNT']:,.0f} COP.",
-                "danger"
-            )
-            return redirect(url_for("wallet"))
-
-        new_balance = get_wallet_balance(user) + amount
-        update_user_balance(user["id"], new_balance)
-        record_transaction(
-            user["id"],
-            "recarga_demo",
-            amount,
-            "Recarga demo acreditada manualmente",
-            reference=f"DEMO-{uuid.uuid4().hex[:8].upper()}"
-        )
-        flash("Recarga demo aplicada correctamente.", "success")
-        return redirect(url_for("wallet"))
 
     @app.route("/saldo/wompi-checkout", methods=["POST"])
     @login_required
@@ -1179,15 +1186,28 @@ def create_app() -> Flask:
             active_filters = {key: value for key, value in search_filters.items() if value}
             search_term = " | ".join(active_filters.values())
 
-            if not active_filters:
-                flash("Ingresa al menos un filtro para consultar.", "danger")
+            document = search_filters["document"]
+            phone = search_filters["phone"]
+            name = search_filters["full_name"]
+            phone_key = report_phone_key(phone)
+            filter_error = None
+            if not document and not phone:
+                filter_error = "name_only" if name else "identifier"
+            elif document and not re.fullmatch(r"[0-9]+", document):
+                filter_error = "document"
+            elif phone and (not phone_key or not re.fullmatch(r"\+?[0-9(). -]+", phone)):
+                filter_error = "phone"
+
+            if filter_error:
                 return render_template(
                     "queries.html",
                     results=results,
                     search_term=search_term,
                     search_filters=search_filters,
                     attached_reports=attached_reports,
-                    query_cost=query_cost
+                    query_cost=query_cost,
+                    filter_messages=QUERY_FILTER_MESSAGES,
+                    filter_error=filter_error,
                 )
 
             current_balance = get_wallet_balance(user)
@@ -1202,18 +1222,30 @@ def create_app() -> Flask:
                 .select("id, target_document, target_name, phone, address, city, reason, details, status, created_at") \
                 .eq("status", "activo")
 
-            if search_filters["document"]:
-                reports_query = reports_query.ilike("target_document", f"%{search_filters['document']}%")
+            if document:
+                reports_query = reports_query.eq("target_document", document)
 
-            if search_filters["phone"]:
-                reports_query = reports_query.ilike("phone", f"%{search_filters['phone']}%")
+            if phone_key:
+                # Match candidates with separators or country codes, then compare the whole number.
+                phone_pattern = "%" + "%".join(phone_key) + "%"
+                reports_query = reports_query.ilike("phone", phone_pattern)
 
-            if search_filters["full_name"]:
-                reports_query = reports_query.ilike("target_name", f"%{search_filters['full_name']}%")
-
-            reports_resp = reports_query.order("created_at", desc=True).execute()
-
-            reports_found = reports_resp.data or []
+            name_key = report_name_key(name)
+            reports_query = reports_query.order("created_at", desc=True).order("id")
+            reports_found = []
+            page_size = 1000
+            start = 0
+            while True:
+                rows = reports_query.range(start, start + page_size - 1).execute().data or []
+                for row in rows:
+                    if phone_key and phone_key != report_phone_key(row.get("phone") or ""):
+                        continue
+                    if name_key and name_key not in report_name_key(row.get("target_name") or ""):
+                        continue
+                    reports_found.append(row)
+                if len(rows) < page_size:
+                    break
+                start += page_size
 
             # 💸 Descontar saldo por la consulta
             new_balance = current_balance - query_cost
@@ -1276,7 +1308,8 @@ def create_app() -> Flask:
             search_term=search_term,
             search_filters=search_filters,
             attached_reports=attached_reports,
-            query_cost=query_cost
+            query_cost=query_cost,
+            filter_messages=QUERY_FILTER_MESSAGES,
         )
     @app.route("/negative-reports", methods=["GET", "POST"])
     def negative_reports():
@@ -1285,9 +1318,11 @@ def create_app() -> Flask:
             return redirect(url_for("login"))
 
         error = None
-        success = None
+        document_error = None
+        guide_error = None
         form_data = {
             "target_name": "",
+            "target_document": "",
             "phone": "",
             "address": "",
             "department": "",
@@ -1300,6 +1335,7 @@ def create_app() -> Flask:
 
         if request.method == "POST":
             target_name = (request.form.get("target_name") or "").strip()
+            target_document = (request.form.get("target_document") or "").strip()
             phone = (request.form.get("phone") or "").strip()
             address = (request.form.get("address") or "").strip()
             department = (request.form.get("department") or "").strip()
@@ -1308,11 +1344,6 @@ def create_app() -> Flask:
             details = (request.form.get("details") or "").strip()
             lat_raw = (request.form.get("lat") or "").strip()
             lng_raw = (request.form.get("lng") or "").strip()
-
-            print("DEBUG department:", department)
-            print("DEBUG city:", city)
-            print("DEBUG lat_raw:", lat_raw)
-            print("DEBUG lng_raw:", lng_raw)
 
             lat = None
             lng = None
@@ -1328,6 +1359,7 @@ def create_app() -> Flask:
 
             form_data = {
                 "target_name": target_name,
+                "target_document": target_document,
                 "phone": phone,
                 "address": address,
                 "department": department,
@@ -1340,9 +1372,11 @@ def create_app() -> Flask:
 
             if not target_name or not phone or not address or not department or not city or not reason:
                 error = "Todos los campos obligatorios deben estar completos."
+            elif target_document and not re.fullmatch(r"[0-9]+", target_document):
+                document_error = QUERY_FILTER_MESSAGES["document"]
             else:
                 payload = {
-                    "target_document": None,
+                    "target_document": target_document or None,
                     "target_name": target_name,
                     "phone": phone,
                     "address": address,
@@ -1356,40 +1390,82 @@ def create_app() -> Flask:
                     "created_by": session["user_id"]
                 }
 
-                print("DEBUG payload:", payload)
-
-                resp = supabase.table("negative_reports").insert(payload).execute()
-
-                if getattr(resp, "data", None):
-                    success = "Reporte registrado correctamente."
-                    form_data = {
-                        "target_name": "",
-                        "phone": "",
-                        "address": "",
-                        "department": "",
-                        "city": "",
-                        "reason": "",
-                        "details": "",
-                        "lat": "",
-                        "lng": ""
-                    }
+                try:
+                    guide = read_document(request.files.get("adjuntar_guia"))
+                except ValueError as invalid_guide:
+                    guide_error = str(invalid_guide)
                 else:
-                    error = "No fue posible guardar el reporte."
+                    if guide:
+                        data, extension = guide
+                        payload["guide_file"] = "\\x" + data.hex()
+                        payload["guide_extension"] = extension
+                    try:
+                        supabase.table("negative_reports").insert(payload, returning="minimal").execute()
+                    except APIError as db_error:
+                        if guide and db_error.code in {"42703", "PGRST204"}:
+                            guide_error = "La base de datos aún no está habilitada para guardar guías."
+                        else:
+                            error = "No fue posible guardar el reporte. Inténtalo de nuevo."
+                            app.logger.warning("No se pudo guardar el reporte (%s).", db_error.code)
+                    else:
+                        flash("Reporte registrado correctamente.", "success")
+                        return redirect(url_for("negative_reports"), code=303)
 
-        reports_resp = supabase.table("negative_reports") \
-            .select("id, target_name, phone, address, department, city, reason, details, status, created_at") \
-            .order("created_at", desc=True) \
-            .execute()
-
-        reports = reports_resp.data or []
+        columns = "id, target_name, phone, address, department, city, reason, details, status, created_by, created_at"
+        guides_available = True
+        try:
+            reports_resp = (supabase.table("negative_reports").select(columns + ", guide_extension")
+                            .order("created_at", desc=True).execute())
+        except APIError as db_error:
+            if db_error.code not in {"42703", "PGRST204"}:
+                raise
+            guides_available = False
+            reports_resp = (supabase.table("negative_reports").select(columns)
+                            .order("created_at", desc=True).execute())
 
         return render_template(
             "negative_reports.html",
-            reports=reports,
+            reports=reports_resp.data or [],
             error=error,
-            success=success,
+            document_error=document_error,
+            guide_error=guide_error,
+            guides_available=guides_available,
             form_data=form_data
         )
+
+    @app.get("/negative-reports/<uuid:report_id>/guia")
+    @login_required
+    def download_report_guide(report_id):
+        user = get_user_by_id(session["user_id"])
+        if not user or not user.get("activo") or user.get("estado_cuenta") != "activo":
+            abort(403)
+
+        query = (supabase.table("negative_reports").select("guide_file, guide_extension")
+                 .eq("id", str(report_id)))
+        if user.get("rol") != "admin":
+            query = query.eq("created_by", user["id"])
+        try:
+            rows = query.limit(1).execute().data or []
+        except APIError as db_error:
+            if db_error.code in {"42703", "PGRST204"}:
+                abort(404)
+            raise
+        if not rows or not rows[0].get("guide_file"):
+            abort(404)
+
+        extension = rows[0]["guide_extension"]
+        guide_types = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}
+        response = send_file(
+            BytesIO(bytes.fromhex(rows[0]["guide_file"][2:])),
+            mimetype=guide_types[extension],
+            as_attachment=True,
+            download_name=f"guia-reporte.{extension}",
+            conditional=False,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @app.route("/health")
     def health():
         return jsonify({"ok": True, "app": app.config["APP_NAME"]})

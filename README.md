@@ -8,7 +8,7 @@ Aplicación web moderna para una plataforma de consultas con autenticación, sal
 - Dashboard privado
 - Perfil básico
 - Saldo y movimientos
-- Recarga demo lista para reemplazar por Wompi
+- Recargas con revisión administrativa
 - Módulo de consultas con descuento automático de saldo
 - Módulo de reportes negativos
 - Estructura escalable para integrar APIs después
@@ -78,14 +78,16 @@ Las alertas de reportes negativos por Twilio siguen pendientes de integración.
 
 ## Consultas gratuitas
 
-El acceso **Consultar reportados gratis** de la portada recibe solicitudes sin cuenta ni saldo.
+El acceso **Consultar gratis** de la portada recibe solicitudes sin cuenta ni saldo.
 El administrador encuentra los casos en **Solicitudes gratuitas** (`/admin/consultas-gratis`).
-La bandeja muestra el vencimiento de 24 horas en horario de Colombia. Tras revisar ambas caras
+El botón **Avisar por WhatsApp** prepara un mensaje con el folio para que el solicitante
+lo envíe a Dogon. El administrador puede abrir la ficha por folio. La bandeja muestra
+el vencimiento de 24 horas en horario de Colombia. Tras revisar ambas caras
 de la cédula, el administrador registra el resultado y puede abrir WhatsApp para responder
 manualmente. Al guardar la revisión, se retiran las imágenes del expediente.
 
-Para activar el aviso automático de recepción en el WhatsApp indicado por el solicitante,
-sigue la [configuración en Render](DESPLEGAR_RENDER.md#consultas-gratuitas-y-whatsapp).
+La [configuración en Render](DESPLEGAR_RENDER.md#consultas-gratuitas-y-whatsapp)
+incluye el envío manual y las opciones de notificación automática.
 
 ## Mejoras sugeridas
 - Migrar autenticación a Supabase Auth

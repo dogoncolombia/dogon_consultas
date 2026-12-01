@@ -1,15 +1,17 @@
 from base64 import b64encode
 from hmac import compare_digest
-from io import BytesIO
 import re
 from time import time
+from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
-from PIL import Image
 
-from services.notifications import PQRSF_RECIPIENT, pqrsf_email_configured, send_pqrsf_email
+from services.attachments import read_document
+from services.notifications import (
+    PQRSF_RECIPIENT, pqrsf_email_configured, pqrsf_email_content, send_pqrsf_email,
+)
 
 
 pqrsf = Blueprint("pqrsf", __name__)
@@ -21,28 +23,15 @@ CATEGORIES = {
     "felicitacion": ("Felicitación", "Reconocer una buena experiencia.", "heart"),
 }
 FIELD_LIMITS = {"name": 120, "email": 254, "phone": 25, "subject": 120, "description": 4000, "category": 16}
-MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
 MAX_FORM_AGE = 30 * 60
 EMAIL_UNAVAILABLE = "El envío automático está temporalmente fuera de servicio."
 
 
 def read_attachment(upload):
-    if not upload or not upload.filename:
+    document = read_document(upload)
+    if document is None:
         return None
-    data = upload.stream.read(MAX_ATTACHMENT_SIZE + 1)
-    if len(data) > MAX_ATTACHMENT_SIZE:
-        raise ValueError("El adjunto debe pesar máximo 5 MB.")
-    if data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF"):
-        extension = "pdf"
-    else:
-        try:
-            with Image.open(BytesIO(data), formats=("JPEG", "PNG")) as image:
-                if image.width * image.height > 30_000_000:
-                    raise ValueError
-                extension = "jpg" if image.format == "JPEG" else "png"
-                image.verify()
-        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-            raise ValueError("Adjunta un archivo PDF, JPG o PNG válido.") from None
+    data, extension = document
     return {"name": f"soporte-pqrsf.{extension}", "content": b64encode(data).decode("ascii")}
 
 
@@ -68,6 +57,20 @@ def validate(fields, consent):
     if not consent:
         errors["consent"] = "Autoriza el uso de tus datos para que podamos responderte."
     return errors
+
+
+def render_email_draft(reference, category, fields):
+    subject, body = pqrsf_email_content(reference, category, fields)
+    query = urlencode({"subject": subject, "body": body.replace("\n", "\r\n")}, quote_via=quote)
+    # Keep long or heavily encoded drafts available as text for mail clients with short URI limits.
+    includes_body = len(query) <= 1800
+    if not includes_body:
+        query = urlencode({"subject": subject}, quote_via=quote)
+    return render_template(
+        "pqrsf.html", draft_body=body, draft_subject=subject,
+        draft_url=f"mailto:{PQRSF_RECIPIENT}?{query}",
+        draft_recipient=PQRSF_RECIPIENT, draft_includes_body=includes_body,
+    )
 
 
 @pqrsf.after_request
@@ -110,10 +113,10 @@ def form():
     if request.method == "GET":
         receipt = session.pop("pqrsf_receipt", None)
         message = None
-        if not email_configured:
-            message = EMAIL_UNAVAILABLE
-        elif request.args.get("adjunto") == "grande":
+        if request.args.get("adjunto") == "grande":
             message = "El adjunto debe pesar máximo 5 MB."
+        elif not email_configured:
+            message = "Puedes preparar tu solicitud y enviarla desde tu correo."
         return render_template(
             "pqrsf.html", categories=CATEGORIES, fields={}, errors={},
             token=new_token(), receipt=receipt, message=message,
@@ -124,6 +127,7 @@ def form():
               for field, limit in FIELD_LIMITS.items()}
     consent = request.form.get("consent") == "yes"
     token = request.form.get("token", "")
+    manual_delivery = not email_configured or request.form.get("delivery") == "manual"
     errors = {}
     upload = request.files.get("attachment")
 
@@ -132,6 +136,7 @@ def form():
             "pqrsf.html", categories=CATEGORIES, fields=fields, errors=errors,
             token=token, consent=consent, message=message, had_attachment=bool(upload),
             email_configured=email_configured, contact_email=PQRSF_RECIPIENT if status == 503 else None,
+            manual_delivery=manual_delivery, offer_manual_delivery=status == 503 and email_configured,
         ), status
 
     try:
@@ -149,12 +154,13 @@ def form():
     recent = {key: stamp for key, stamp in session.get("pqrsf_sent", {}).items()
               if now - stamp < MAX_FORM_AGE}
     if reference not in recent:
-        if not email_configured:
-            current_app.logger.warning("Faltan BREVO_API_KEY o PQRSF_SENDER_EMAIL para enviar PQRSF.")
-            return show_error(EMAIL_UNAVAILABLE, 503)
-        if sum(now - stamp < 600 for stamp in recent.values()) >= 3:
+        if not manual_delivery and sum(now - stamp < 600 for stamp in recent.values()) >= 3:
             return show_error("Has enviado varias solicitudes. Espera unos minutos e inténtalo de nuevo.", 429)
         errors = validate(fields, consent)
+        if manual_delivery:
+            if errors:
+                return show_error("Revisa los campos señalados para preparar tu correo.")
+            return render_email_draft(reference, CATEGORIES[fields["category"]][0], fields)
         try:
             attachment = read_attachment(upload)
         except ValueError as error:

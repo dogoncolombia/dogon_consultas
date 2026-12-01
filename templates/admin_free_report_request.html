@@ -11,14 +11,14 @@
     <div class="col-sm-6 col-lg-4"><dt>Correo electrónico</dt><dd class="text-break">{{ row.email }}</dd></div>
     <div class="col-sm-6 col-lg-4"><dt>Recibida en hora de Colombia</dt><dd>{{ row.created_at | report_time }}</dd></div>
     <div class="col-sm-6 col-lg-4"><dt>Plazo de revisión</dt><dd>{{ row.created_at | report_time(24) }}{% if not row.reviewed_at and row.created_at is report_overdue %} <span class="badge text-bg-danger">Vencido</span>{% endif %}</dd></div>
-    <div class="col-sm-6 col-lg-4"><dt>Aviso de WhatsApp</dt><dd>{{ receipt_states[row.receipt_status] }}</dd></div>
+    <div class="col-sm-6 col-lg-4"><dt>Confirmación al solicitante</dt><dd>{{ receipt_states[row.receipt_status] }}</dd></div>
   </dl>
   {% if row.reviewed_at %}
   <h2 class="h5">Resultado de la revisión</h2>
   <p>{{ results[row.result] }} · {{ row.reviewed_at | report_time }}</p>
   {% if row.result != 'identidad_no_verificada' %}
   <p class="text-muted">Confirma que hablas con la persona titular antes de enviarle el resultado.</p>
-  <a class="btn btn-outline-primary" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> Abrir WhatsApp</a>
+  <a class="btn btn-outline-primary" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp" aria-hidden="true"></i> Abrir WhatsApp para responder</a>
   {% endif %}
   {% else %}
   <h2 class="h5">Fotos para verificar la identidad</h2>

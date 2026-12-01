@@ -14,10 +14,12 @@
     {% if request.blueprint not in ('free_reports', 'pqrsf') %}
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
     <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-    <script src="https://raw.githubusercontent.com/johan/world.geo.json/master/countries/COL.geo.json"></script>
     {% endif %}
 </head>
 <body class="design-refresh{{ ' has-mobile-nav' if current_user }}">
+{% set free_reports_admin = current_user and current_user.rol == 'admin' and current_user.activo and current_user.estado_cuenta == 'activo' %}
+{% set free_reports_current = request.endpoint in ('free_reports.review_queue', 'free_reports.review_case') %}
+{% set pending_current = free_reports_current or request.endpoint == 'admin_recargas_pendientes' %}
 <nav class="navbar navbar-expand-lg app-navbar sticky-top">
   <div class="container">
     <a class="navbar-brand fw-bold" href="{{ url_for('index') }}"><span class="brand-mark"><i class="bi bi-shield-check" aria-hidden="true"></i></span>Dogon</a>
@@ -31,8 +33,8 @@
         <li class="nav-item"><a class="nav-link{{ ' active' if request.endpoint == 'wallet' }}" href="{{ url_for('wallet') }}"><i class="bi bi-wallet2" aria-hidden="true"></i>Saldo</a></li>
         <li class="nav-item"><a class="nav-link{{ ' active' if request.endpoint == 'queries' }}" href="{{ url_for('queries') }}"><i class="bi bi-search" aria-hidden="true"></i>Consultas</a></li>
         <li class="nav-item"><a class="nav-link{{ ' active' if request.endpoint == 'negative_reports' }}" href="{{ url_for('negative_reports') }}"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i>Reportes</a></li>
-        {% if current_user.rol == 'admin' and current_user.activo and current_user.estado_cuenta == 'activo' %}
-        <li class="nav-item"><a class="nav-link{{ ' active' if request.endpoint in ('free_reports.review_queue', 'free_reports.review_case') }}" href="{{ url_for('free_reports.review_queue') }}"><i class="bi bi-inbox" aria-hidden="true"></i>Solicitudes gratuitas</a></li>
+        {% if free_reports_admin %}
+        <li class="nav-item"><a class="nav-link{{ ' active' if free_reports_current }}" href="{{ url_for('free_reports.review_queue') }}"{% if free_reports_current %} aria-current="page"{% endif %}><i class="bi bi-inbox" aria-hidden="true"></i>Solicitudes gratuitas</a></li>
         {% endif %}
         {% endif %}
         <li class="nav-item"><a class="nav-link{{ ' active' if request.blueprint == 'pqrsf' }}" href="{{ url_for('pqrsf.form') }}"{% if request.blueprint == 'pqrsf' %} aria-current="page"{% endif %}><i class="bi bi-chat-square-text" aria-hidden="true"></i>PQRSF</a></li>
@@ -83,7 +85,7 @@
 </main>
 
 {% if current_user %}
-<nav class="mobile-bottom-nav d-lg-none" aria-label="Navegación móvil">
+<nav class="mobile-bottom-nav d-lg-none{{ ' has-pending-shortcut' if free_reports_admin }}" aria-label="Navegación móvil">
   <a class="mobile-bottom-link{{ ' active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>
     <i class="bi bi-grid" aria-hidden="true"></i><span>Inicio</span>
   </a>
@@ -96,6 +98,11 @@
   <a class="mobile-bottom-link{{ ' active' if request.endpoint == 'wallet' }}" href="{{ url_for('wallet') }}"{% if request.endpoint == 'wallet' %} aria-current="page"{% endif %}>
     <i class="bi bi-wallet2" aria-hidden="true"></i><span>Saldo</span>
   </a>
+  {% if free_reports_admin %}
+  <a class="mobile-bottom-link{{ ' active' if pending_current }}" href="{{ url_for('free_reports.review_queue') }}"{% if pending_current %} aria-current="page"{% endif %}>
+    <i class="bi bi-inbox" aria-hidden="true"></i><span>Pendientes</span>
+  </a>
+  {% endif %}
 </nav>
 {% endif %}
 

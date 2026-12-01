@@ -1,0 +1,8 @@
+{% if recharge_manager %}
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Secciones de pendientes">
+  <a class="btn {{ 'btn-primary' if request.blueprint == 'free_reports' else 'btn-outline-primary' }}"
+     href="{{ url_for('free_reports.review_queue') }}"{% if request.blueprint == 'free_reports' %} aria-current="page"{% endif %}>Solicitudes gratuitas</a>
+  <a class="btn {{ 'btn-primary' if request.endpoint == 'admin_recargas_pendientes' else 'btn-outline-primary' }}"
+     href="{{ url_for('admin_recargas_pendientes') }}"{% if request.endpoint == 'admin_recargas_pendientes' %} aria-current="page"{% endif %}>Recargas</a>
+</nav>
+{% endif %}

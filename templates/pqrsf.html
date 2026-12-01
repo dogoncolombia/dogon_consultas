@@ -20,6 +20,28 @@
       <a class="btn btn-outline-primary" href="{{ url_for('.form') }}">Enviar otra PQRSF</a>
     </div>
   </section>
+  {% elif draft_body %}
+  <section class="pqrsf-receipt pqrsf-draft" aria-labelledby="pqrsf-title">
+    <h1 id="pqrsf-title">Correo preparado</h1>
+    <p>Abre tu correo y pulsa <strong>Enviar</strong> para hacer llegar la solicitud a Dogon.</p>
+    <dl class="mb-3">
+      <dt>Destinatario</dt>
+      <dd class="text-break">{{ draft_recipient }}</dd>
+      <dt>Asunto</dt>
+      <dd class="text-break">{{ draft_subject }}</dd>
+    </dl>
+    {% if not draft_includes_body %}
+    <p>Copia el mensaje completo y pégalo en el cuerpo del correo.</p>
+    {% endif %}
+    <label class="form-label" for="pqrsf-draft-body">Mensaje</label>
+    <textarea class="form-control mb-3" id="pqrsf-draft-body" rows="8" readonly>{{ draft_body }}</textarea>
+    <p class="small">Si tienes un archivo de soporte, adjúntalo desde tu correo.</p>
+    <div class="pqrsf-actions justify-content-start">
+      <a class="btn btn-primary" href="{{ draft_url }}">Abrir mi correo</a>
+      <button class="btn btn-outline-primary d-none" type="button" id="pqrsf-copy-draft">Copiar mensaje</button>
+    </div>
+    <p class="small mt-2 mb-0" id="pqrsf-copy-status" role="status"></p>
+  </section>
   {% else %}
   <header class="pqrsf-header">
     <div class="pqrsf-header-content">
@@ -39,7 +61,7 @@
       <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
       <div>
         {{ message }}
-        {% if email_configured and had_attachment and not errors.get('attachment') %}Adjunta de nuevo el soporte antes de enviar.{% endif %}
+        {% if email_configured and not manual_delivery and had_attachment and not errors.get('attachment') %}Si reintentas el envío automático, vuelve a adjuntar el soporte.{% endif %}
         {% if contact_email %}<p class="mt-2 mb-0">También puedes escribir a <a class="text-break" href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>{% endif %}
       </div>
     </div>
@@ -96,12 +118,16 @@
           <p id="pqrsf-description-help" class="pqrsf-help">Incluye los detalles que nos ayuden a entender tu caso.</p>
           {{ feedback('description') }}
         </div>
+        {% if email_configured and not manual_delivery %}
         <div class="pqrsf-wide pqrsf-attachment">
           <label for="pqrsf-attachment" class="form-label"><i class="bi bi-paperclip" aria-hidden="true"></i> Adjunto <span class="pqrsf-optional">(opcional)</span></label>
           <input id="pqrsf-attachment" name="attachment" class="form-control" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="pqrsf-attachment-help{% if errors.get('attachment') %} pqrsf-attachment-error{% endif %}"{% if errors.get('attachment') %} aria-invalid="true"{% endif %}>
           <p id="pqrsf-attachment-help" class="pqrsf-help">Un archivo PDF, JPG o PNG de hasta 5 MB.</p>
           {{ feedback('attachment') }}
         </div>
+        {% else %}
+        <p class="pqrsf-wide pqrsf-help">Puedes adjuntar el soporte al enviar el mensaje desde tu correo.</p>
+        {% endif %}
       </div>
     </fieldset>
 
@@ -111,7 +137,15 @@
         <label for="pqrsf-consent" class="form-check-label">Autorizo a Dogon a usar los datos y el adjunto que envío para atender esta solicitud y contactarme.</label>
         {{ feedback('consent') }}
       </div>
-      <button class="btn btn-primary" type="submit"{% if not email_configured %} disabled{% endif %}><i class="bi bi-send" aria-hidden="true"></i> Enviar solicitud</button>
+      <div class="d-grid gap-2">
+        <button class="btn btn-primary" type="submit"{% if not token %} disabled{% endif %}
+                {% if manual_delivery %}name="delivery" value="manual"{% endif %}>
+          <i class="bi bi-send" aria-hidden="true"></i> {{ 'Enviar solicitud' if email_configured and not manual_delivery else 'Preparar correo' }}
+        </button>
+        {% if offer_manual_delivery and not manual_delivery %}
+        <button class="btn btn-outline-primary" type="submit" name="delivery" value="manual">Preparar correo</button>
+        {% endif %}
+      </div>
     </div>
   </form>
   {% endif %}

@@ -3,6 +3,23 @@
 La aplicación es Flask: en Render se crea como **Web Service**, con Python.
 La pantalla **Static Site** no ejecuta `app.py`.
 
+## Aprobación de recargas
+
+Ejecuta [migrar_aprobacion_recargas.sql](migrar_aprobacion_recargas.sql) en el
+SQL Editor de la base Supabase antes de aprobar recargas con esta versión.
+Una base nueva ya incluye la función en `schema.sql`.
+
+La cuenta activa de administración `dogoncolombia@gmail.com` abre
+**Pendientes → Recargas** o **Saldo → Gestionar recargas**. Al aprobar, la base
+guarda el abono, el estado y el movimiento en una sola transacción.
+
+## Guías de reportes negativos
+
+Para habilitar la carga de guías en una base existente, ejecuta la
+[migración de guías](migrar_guias_reportes.sql) en **Supabase > SQL Editor**
+del proyecto indicado por `SUPABASE_URL`. En una base nueva, el
+[esquema completo](schema.sql) ya incluye las guías.
+
 ## Consultas gratuitas y WhatsApp
 
 En una base existente, ejecuta la [migración de consultas gratuitas](migrar_consultas_gratuitas.sql)
@@ -11,9 +28,33 @@ La migración se puede ejecutar de nuevo y solo configura la tabla y la función
 Para una base nueva, ejecuta el [esquema completo](schema.sql).
 El formulario y la bandeja requieren un `SECRET_KEY` propio y HTTPS en producción.
 
-En WhatsApp Manager, crea y consigue la aprobación de una plantilla de utilidad
-en español con un parámetro de texto posicional en el cuerpo, para el folio.
-Texto sugerido:
+### Aviso manual por WhatsApp
+
+Al guardar una solicitud, **Avisar por WhatsApp** abre el chat de Dogon con el
+mensaje preparado. La persona pulsa **Enviar** en WhatsApp. El botón usa
+`DOGON_ADMIN_WHATSAPP` y funciona sin credenciales ni plantillas de Meta.
+[Enlaces con mensajes prellenados de WhatsApp](https://faq.whatsapp.com/5913398998672934/)
+
+El mensaje incluye el folio. En Render, también incluye el enlace privado a la
+ficha usando `RENDER_EXTERNAL_URL`. Si Dogon usa un dominio propio, establece
+`DOGON_PUBLIC_URL` con su URL HTTPS. En local puedes pegar el folio en
+**Solicitudes gratuitas → Abrir por folio**. [Variables de Render](https://render.com/docs/environment-variables#all-runtimes)
+
+### Aviso automático opcional
+
+En WhatsApp Manager, solicita la aprobación de una plantilla de utilidad en
+español para avisar al administrador. Usa el siguiente texto en el cuerpo.
+
+> Tienes una solicitud gratuita pendiente por confirmar. Ingresa a este enlace para validar los datos.
+
+Agrega como primer botón **Revisar solicitud** una URL dinámica con el dominio
+HTTPS real de Dogon y la ruta `/admin/consultas-gratis/{{1}}`. Usa un UUID de
+ejemplo al presentar la plantilla. Dogon envía el folio de cada solicitud como
+sufijo del botón. Tras iniciar sesión como administrador, el enlace abre la ficha
+correspondiente. [Plantillas interactivas de Meta](https://www.postman.com/meta/whatsapp-business-platform/request/lwtlz1k/send-message-template-interactive)
+
+Para mantener la confirmación opcional al solicitante, usa una plantilla de
+utilidad independiente con un parámetro de texto posicional en el cuerpo.
 
 > Dogon recibió tu solicitud con folio {{1}}. La verificación manual puede tardar hasta 24 horas. Te contactaremos por este medio al terminar.
 
@@ -23,24 +64,33 @@ Agrega estas variables en **Render > Environment** antes de desplegar:
 | --- | --- |
 | `WHATSAPP_ACCESS_TOKEN` | Token del servidor con permiso `whatsapp_business_messaging`. |
 | `WHATSAPP_PHONE_NUMBER_ID` | ID del número remitente de Dogon en Meta, según WhatsApp Manager. |
-| `WHATSAPP_FREE_REPORT_TEMPLATE` | Nombre exacto de la plantilla aprobada. |
-| `WHATSAPP_TEMPLATE_LANGUAGE` | Código exacto de la plantilla. El valor predeterminado es `es`. |
+| `DOGON_ADMIN_WHATSAPP` | Número administrativo que Dogon usa para confirmar pagos, con indicativo internacional. Reutiliza el valor configurado. |
+| `WHATSAPP_FREE_REPORT_ADMIN_TEMPLATE` | Nombre exacto de la plantilla aprobada con el botón de revisión. |
+| `WHATSAPP_FREE_REPORT_TEMPLATE` | Nombre de la plantilla aprobada para confirmar la recepción al solicitante, si se usa. |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Código exacto de idioma de las plantillas. El valor predeterminado es `es`. |
 | `WHATSAPP_GRAPH_VERSION` | Versión de Graph admitida por la aplicación de Meta. El valor predeterminado es `v27.0`. |
 
-La bandeja administrativa muestra si Meta aceptó el aviso, lo rechazó o quedó sin
-confirmar. La aceptación por Meta puede preceder a la entrega. Si falta la
-configuración, Dogon guarda la solicitud y el administrador puede atenderla desde
-la bandeja. El aviso contiene el folio. La cédula, las fotos y el resultado se
-gestionan en la bandeja privada. El administrador comunica el resultado manualmente.
+La bandeja muestra el estado de la confirmación al solicitante. Si el aviso
+administrativo falla, la ficha queda disponible en **Solicitudes gratuitas**
+y el error se registra en el servidor. El aviso al administrador contiene
+el enlace a la ficha. La cédula, las fotos y el resultado se gestionan en el
+panel privado. El administrador comunica el resultado manualmente.
 
-Envía una solicitud de prueba con fotos ficticias a un WhatsApp de prueba, comprueba
-la recepción y verifica el cierre desde **Solicitudes gratuitas**. El backend admite
+Para verificar la entrega, registra una solicitud con datos y fotos ficticios
+y comprueba que el botón de WhatsApp abra su ficha. El backend admite
 una solicitud por número y hasta tres por navegador en cada período de 24 horas.
 
 ## Correo de PQRSF
 
+Sin credenciales de Brevo, **Preparar correo** deja listo el destinatario, el
+asunto y el mensaje para enviarlos a **dogonpqrsf@gmail.com** desde el correo
+de la persona. El soporte se adjunta en su aplicación de correo. El formulario
+muestra **Correo preparado** hasta que la persona envía el mensaje por su cuenta.
+
+### Envío automático con Brevo
+
 El formulario público `/pqrsf` envía un correo a **dogonpqrsf@gmail.com** desde el
-servidor mediante la API HTTPS de Brevo. El correo del solicitante queda como
+servidor mediante la API HTTPS de Brevo cuando está configurada. El correo del solicitante queda como
 dirección de respuesta. Configura estas variables en **Render > Environment** y
 despliega la versión actualizada.
 

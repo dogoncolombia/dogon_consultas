@@ -54,19 +54,30 @@
   }
 
   .report-note-kicker{
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 8px;
-    border-radius: 999px;
-    padding: 7px 12px;
-    background: #eff6ff;
     color: #1d4ed8;
-    border: 1px solid #bfdbfe;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .05em;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .report-note-kicker::-webkit-details-marker{
+    display: none;
+  }
+
+  .report-note-toggle{
+    margin-left: auto;
+  }
+
+  .report-note-card[open] .report-note-kicker{
     margin-bottom: 12px;
+  }
+
+  .report-note-card[open] .report-note-toggle{
+    transform: rotate(180deg);
   }
 
   .report-note-title{
@@ -165,9 +176,134 @@
 
   .upload-soft-box small{
     display: block;
-    color: #1d4ed8;
-    font-weight: 700;
+    color: #475569;
     margin-top: 6px;
+  }
+
+  .report-fields{
+    min-width: 0;
+    margin: 0 0 20px;
+  }
+
+  .report-fields + .report-fields{
+    border-top: 1px solid #e2e8f0;
+    padding-top: 16px;
+  }
+
+  .report-fields legend{
+    float: none;
+    width: auto;
+    margin-bottom: 10px;
+    padding-right: 10px;
+    color: #17253d;
+    font-size: 16px;
+    font-weight: 750;
+  }
+
+  .report-guide-controls{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .report-guide-controls [hidden]{
+    display: none;
+  }
+
+  .report-guide-name{
+    flex: 1 1 100%;
+    color: #40516b;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .report-location-control{
+    min-width: 0;
+  }
+
+  .report-location-button{
+    display: none;
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .report-picker{
+    width: min(460px, calc(100% - 24px));
+    max-height: 88vh;
+    max-height: 88dvh;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #dbe3ef;
+    border-radius: 16px;
+    background: #fff;
+    color: #17253d;
+  }
+
+  .report-picker::backdrop{
+    background: #17253d80;
+  }
+
+  .report-picker-body{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: min(520px, 88vh);
+    max-height: min(520px, 88dvh);
+    padding: 16px;
+  }
+
+  .report-picker-list{
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .report-picker-option{
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .report-picker-option:hover,
+  .report-picker-option[aria-pressed="true"]{
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  .report-picker-option:focus-visible{
+    outline-offset: -3px;
+  }
+
+  @media (max-width: 767.98px){
+    .design-refresh .report-form-card .report-card-header,
+    .design-refresh .report-form-card .report-card-body{
+      padding: 16px;
+    }
+
+    .design-refresh .report-form-card .form-control,
+    .design-refresh .report-form-card .form-select{
+      min-height: 44px;
+      font-size: 16px;
+    }
+
+    .report-location-control[data-picker-ready] select{
+      display: none;
+    }
+
+    .report-location-control[data-picker-ready] .report-location-button{
+      display: block;
+    }
   }
 
   .record-pill{
@@ -299,11 +435,12 @@
       </div>
 
       <div class="report-card-body">
-        <div class="report-note-card">
-          <div class="report-note-kicker">
+        <details class="report-note-card" id="reportProtocolNote" open>
+          <summary class="report-note-kicker">
             <i class="bi bi-info-circle-fill"></i>
             Nota importante
-          </div>
+            <i class="bi bi-chevron-down report-note-toggle" aria-hidden="true"></i>
+          </summary>
 
           <div class="report-note-title">
             Antes de registrar un reporte, recuerda informar al cliente sobre el posible reporte.
@@ -325,87 +462,125 @@
               Mensaje copiado correctamente.
             </span>
           </div>
-        </div>
+        </details>
 
         {% if error %}
-        <div class="alert alert-danger">{{ error }}</div>
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
         {% endif %}
 
-        {% if success %}
-        <div class="alert alert-success">{{ success }}</div>
-        {% endif %}
-
-        <form method="post" enctype="multipart/form-data" class="row g-3">
-          <div class="col-12">
-            <label class="form-label">Nombre completo</label>
-            <input type="text" name="target_name" class="form-control form-control-lg"
-                   value="{{ form_data.target_name }}" required>
-          </div>
-
-          <div class="col-md-6">
-            <label class="form-label">Teléfono</label>
-            <input type="text" name="phone" class="form-control form-control-lg"
-                   value="{{ form_data.phone }}" required>
-          </div>
-
-          <div class="col-md-6">
-            <label class="form-label">Motivo</label>
-            <input type="text" name="reason" class="form-control form-control-lg"
-                   value="{{ form_data.reason }}" required>
-          </div>
-
-          <div class="col-12">
-            <label class="form-label">Dirección</label>
-            <input type="text" name="address" class="form-control form-control-lg"
-                   value="{{ form_data.address }}" required>
-          </div>
-
-          <div class="col-md-6">
-            <label class="form-label">Departamento</label>
-            <select name="department" id="department" class="form-select form-select-lg" required>
-              <option value="">Seleccione...</option>
-            </select>
-          </div>
-
-          <div class="col-md-6">
-            <label class="form-label">Ciudad</label>
-            <select name="city" id="city" class="form-select form-select-lg" required>
-              <option value="">Seleccione primero un departamento</option>
-            </select>
-          </div>
-
-          <input type="hidden" name="lat" id="lat" value="{{ form_data.lat if form_data.lat is defined else '' }}">
-          <input type="hidden" name="lng" id="lng" value="{{ form_data.lng if form_data.lng is defined else '' }}">
-
-          <div class="col-12">
-            <label class="form-label">Detalle</label>
-            <textarea name="details" rows="4" class="form-control">{{ form_data.details }}</textarea>
-          </div>
-
-          <div class="col-12">
-            <div class="upload-soft-box">
-              <label class="form-label mb-2">
-                <i class="bi bi-paperclip me-1"></i>
-                Adjuntar guía
-              </label>
-              <input type="file" name="adjuntar_guia" class="form-control">
+        <form method="post" enctype="multipart/form-data">
+          <fieldset class="report-fields">
+            <legend>Datos del cliente</legend>
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="report-name" class="form-label">Nombre completo</label>
+                <input type="text" name="target_name" id="report-name" class="form-control"
+                       value="{{ form_data.target_name }}" required>
+              </div>
+              <div class="col-12">
+                <label for="report-document" class="form-label">Cédula <span class="text-muted fw-normal"></span></label>
+                <input type="text" name="target_document" id="report-document" class="form-control"
+                       inputmode="numeric" pattern="[0-9]+" value="{{ form_data.target_document }}"
+                       aria-describedby="report-document-help{% if document_error %} report-document-error{% endif %}"
+                       {% if document_error %}aria-invalid="true"{% endif %}>
+                {% if document_error %}
+                <div id="report-document-error" class="small text-danger mt-1" role="alert">{{ document_error }}</div>
+                {% endif %}
+              </div>
+              <div class="col-12">
+                <label for="report-phone" class="form-label">Teléfono</label>
+                <input type="tel" name="phone" id="report-phone" class="form-control"
+                       value="{{ form_data.phone }}" required>
+              </div>
             </div>
-          </div>
+          </fieldset>
 
-          <div class="col-12">
-            <div class="form-soft-note">
-              <i class="bi bi-shield-check me-2"></i>
-              Verifica que el nombre, teléfono, dirección y ubicación queden correctamente diligenciados antes de guardar el reporte.
+          <fieldset class="report-fields">
+            <legend>Ubicación de la entrega</legend>
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="report-address" class="form-label">Dirección</label>
+                <input type="text" name="address" id="report-address" class="form-control"
+                       value="{{ form_data.address }}" required>
+              </div>
+              {% for field, title, placeholder in [
+                ('department', 'Departamento', 'Elige un departamento'),
+                ('city', 'Ciudad', 'Elige primero el departamento')
+              ] %}
+              <div class="col-12 col-xl-6 report-location-control">
+                <label for="{{ field }}" id="report-{{ field }}-label" class="form-label">{{ title }}</label>
+                <select name="{{ field }}" id="{{ field }}" class="form-select" required>
+                  <option value="">{{ placeholder }}</option>
+                </select>
+                <button type="button" class="form-select report-location-button" data-picker-for="{{ field }}"
+                        aria-haspopup="dialog" aria-controls="reportLocationDialog"
+                        aria-labelledby="report-{{ field }}-label report-{{ field }}-text">
+                  <span id="report-{{ field }}-text">{{ placeholder }}</span>
+                </button>
+              </div>
+              {% endfor %}
             </div>
-          </div>
+            <input type="hidden" name="lat" id="lat" value="{{ form_data.lat }}">
+            <input type="hidden" name="lng" id="lng" value="{{ form_data.lng }}">
+          </fieldset>
 
-          <div class="col-12 d-grid">
-            <button class="btn btn-primary btn-lg rounded-4 fw-bold">
-              <i class="bi bi-save me-2"></i>
-              Guardar reporte
-            </button>
+          <fieldset class="report-fields">
+            <legend>Incidencia y soporte</legend>
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="report-reason" class="form-label">Motivo</label>
+                <input type="text" name="reason" id="report-reason" class="form-control"
+                       value="{{ form_data.reason }}" required>
+              </div>
+              <div class="col-12">
+                <label for="report-detail" class="form-label">Detalle <span class="text-muted fw-normal">(opcional)</span></label>
+                <textarea name="details" id="report-detail" rows="3" class="form-control">{{ form_data.details }}</textarea>
+              </div>
+              <div class="col-12">
+                <div class="upload-soft-box">
+                  <label for="report-guide" id="report-guide-label" class="form-label mb-2">
+                    <i class="bi bi-paperclip me-1" aria-hidden="true"></i>
+                    Adjuntar guía <span class="text-muted fw-normal">(opcional)</span>
+                  </label>
+                  <div class="report-guide-controls">
+                    <input type="file" name="adjuntar_guia" id="report-guide" class="form-control"
+                           accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                           aria-describedby="report-guide-help{% if guide_error %} report-guide-error{% endif %}"
+                           {% if not guides_available %}disabled hidden{% endif %}{% if guide_error %} aria-invalid="true"{% endif %}>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="reportGuideChoose"
+                            aria-labelledby="report-guide-label reportGuideChoose" aria-describedby="report-guide-help{% if guide_error %} report-guide-error{% endif %}" hidden>Elegir archivo</button>
+                    <button type="button" class="btn btn-light btn-sm" id="reportGuideRemove" hidden>Quitar archivo</button>
+                    <span class="report-guide-name" id="reportGuideName" role="status"></span>
+                  </div>
+                  <small id="report-guide-help">{{ 'PDF, JPG o PNG · Máximo 5 MB' if guides_available else 'El adjunto se habilitará al actualizar la base de datos.' }}</small>
+                  {% if guide_error %}
+                  <div id="report-guide-error" class="small text-danger mt-2" role="alert" tabindex="-1">{{ guide_error }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="form-soft-note mb-3">
+            <i class="bi bi-shield-check me-2"></i>
+            Verifica que el nombre, teléfono, dirección y ubicación queden correctamente diligenciados antes de guardar el reporte.
           </div>
+          <button type="submit" class="btn btn-primary btn-lg rounded-4 fw-bold w-100">
+            <i class="bi bi-save me-2"></i>
+            Guardar reporte
+          </button>
         </form>
+        <dialog class="report-picker" id="reportLocationDialog" aria-labelledby="reportLocationTitle">
+          <div class="report-picker-body">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <h4 class="h6 mb-0" id="reportLocationTitle">Elegir ubicación</h4>
+              <button type="button" class="btn btn-light btn-sm" id="reportLocationClose" autofocus>Cerrar</button>
+            </div>
+            <input type="search" id="reportLocationSearch" class="form-control" aria-label="Buscar ubicación" autocomplete="off">
+            <div class="report-picker-list" id="reportLocationOptions"></div>
+            <p class="small text-muted mb-0" id="reportLocationEmpty" role="status" hidden>No hay resultados.</p>
+          </div>
+        </dialog>
       </div>
     </div>
   </div>
@@ -453,6 +628,12 @@
                       <span class="report-person-name">{{ item.target_name }}</span>
                       {% if item.address %}
                       <span class="report-person-address">{{ item.address }}</span>
+                      {% endif %}
+                      {% if item.guide_extension and current_user and current_user.activo and current_user.estado_cuenta == 'activo'
+                            and (current_user.rol == 'admin' or item.created_by == current_user.id) %}
+                      <a class="small fw-semibold" href="{{ url_for('download_report_guide', report_id=item.id) }}">
+                        <i class="bi bi-download me-1" aria-hidden="true"></i>Descargar guía
+                      </a>
                       {% endif %}
                     </div>
                   </td>
@@ -547,6 +728,35 @@ document.addEventListener("DOMContentLoaded", function () {
     copyBtn.addEventListener("click", copyProtocolMessage);
   }
 
+  const mobileLayout = window.matchMedia("(max-width: 767.98px)");
+  if (mobileLayout.matches) document.getElementById("reportProtocolNote").open = false;
+
+  const guideInput = document.getElementById("report-guide");
+  const chooseGuide = document.getElementById("reportGuideChoose");
+  const removeGuide = document.getElementById("reportGuideRemove");
+  const guideName = document.getElementById("reportGuideName");
+
+  if (!guideInput.disabled) {
+    guideInput.hidden = true;
+    chooseGuide.hidden = false;
+    chooseGuide.addEventListener("click", () => guideInput.click());
+    guideInput.addEventListener("change", updateGuideName);
+    removeGuide.addEventListener("click", () => {
+      guideInput.value = "";
+      updateGuideName();
+      chooseGuide.focus();
+    });
+    updateGuideName();
+  }
+
+  function updateGuideName() {
+    const file = guideInput.files[0];
+    guideName.textContent = file ? file.name : "Sin archivo seleccionado";
+    removeGuide.hidden = !file;
+  }
+
+  document.getElementById("report-guide-error")?.focus();
+
   const selectedDepartment = {{ form_data.department|tojson }};
   const selectedCity = {{ form_data.city|tojson }};
 
@@ -556,81 +766,113 @@ document.addEventListener("DOMContentLoaded", function () {
   const lngInput = document.getElementById("lng");
 
   fetch("{{ url_for('static', filename='data/colombia_city_coords.json') }}")
-    .then(res => res.json())
+    .then(res => {
+      if (!res.ok) throw new Error("No se pudo cargar la ubicación.");
+      return res.json();
+    })
     .then(coords => {
-      const departments = Object.keys(coords).sort((a, b) => a.localeCompare(b, "es"));
-
-      departmentSelect.innerHTML = '<option value="">Seleccione...</option>';
-
-      departments.forEach(dep => {
-        const option = document.createElement("option");
-        option.value = dep;
-        option.textContent = dep;
-        if (dep === selectedDepartment) option.selected = true;
-        departmentSelect.appendChild(option);
-      });
+      const collator = new Intl.Collator("es");
+      for (const department of Object.keys(coords).sort(collator.compare)) {
+        departmentSelect.add(new Option(department, department, false, department === selectedDepartment));
+      }
 
       function updateCoords(dep, city) {
-        latInput.value = "";
-        lngInput.value = "";
-
-        if (coords[dep] && coords[dep][city]) {
-          latInput.value = coords[dep][city].lat ?? "";
-          lngInput.value = coords[dep][city].lng ?? "";
-        }
-
-        console.log("Departamento:", dep);
-        console.log("Ciudad:", city);
-        console.log("Lat:", latInput.value);
-        console.log("Lng:", lngInput.value);
+        const point = coords[dep]?.[city];
+        latInput.value = point?.lat ?? "";
+        lngInput.value = point?.lng ?? "";
       }
 
       function loadCities(department, preselected = "") {
-        citySelect.innerHTML = "";
-        latInput.value = "";
-        lngInput.value = "";
-
-        if (!department || !coords[department]) {
-          citySelect.innerHTML = '<option value="">Seleccione primero un departamento</option>';
-          return;
+        const cities = coords[department];
+        citySelect.disabled = !cities;
+        citySelect.replaceChildren(new Option(cities ? "Elige una ciudad" : "Elige primero el departamento", ""));
+        for (const city of Object.keys(cities || {}).sort(collator.compare)) {
+          citySelect.add(new Option(city, city, false, city === preselected));
         }
-
-        const defaultOption = document.createElement("option");
-        defaultOption.value = "";
-        defaultOption.textContent = "Seleccione...";
-        citySelect.appendChild(defaultOption);
-
-        const cities = Object.keys(coords[department]).sort((a, b) => a.localeCompare(b, "es"));
-
-        cities.forEach(city => {
-          const option = document.createElement("option");
-          option.value = city;
-          option.textContent = city;
-          if (city === preselected) option.selected = true;
-          citySelect.appendChild(option);
-        });
-
-        if (preselected) {
-          updateCoords(department, preselected);
-        }
+        updateCoords(department, citySelect.value);
       }
 
-      if (selectedDepartment) {
-        loadCities(selectedDepartment, selectedCity);
-      }
-
-      departmentSelect.addEventListener("change", function () {
-        loadCities(this.value);
-      });
-
-      citySelect.addEventListener("change", function () {
-        updateCoords(departmentSelect.value, this.value);
-      });
+      loadCities(departmentSelect.value, selectedCity);
+      departmentSelect.addEventListener("change", () => loadCities(departmentSelect.value));
+      citySelect.addEventListener("change", () => updateCoords(departmentSelect.value, citySelect.value));
+      enableMobileLocationPicker();
     })
     .catch(error => {
       console.error("Error cargando coordenadas:", error);
-      citySelect.innerHTML = '<option value="">No se pudo cargar la lista</option>';
+      departmentSelect.options[0].textContent = "No se pudo cargar la lista";
     });
+
+  function enableMobileLocationPicker() {
+    const dialog = document.getElementById("reportLocationDialog");
+    if (typeof dialog.showModal !== "function") return;
+
+    const title = document.getElementById("reportLocationTitle");
+    const search = document.getElementById("reportLocationSearch");
+    const options = document.getElementById("reportLocationOptions");
+    const empty = document.getElementById("reportLocationEmpty");
+    let activeSelect;
+
+    function normalize(value) {
+      return value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function renderOptions() {
+      const term = normalize(search.value.trim());
+      options.replaceChildren();
+      for (const option of activeSelect.options) {
+        if (!option.value || !normalize(option.textContent).includes(term)) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "report-picker-option";
+        button.textContent = option.textContent;
+        button.setAttribute("aria-pressed", String(option.selected));
+        button.addEventListener("click", () => {
+          activeSelect.value = option.value;
+          activeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          dialog.close();
+        });
+        options.append(button);
+      }
+      empty.hidden = options.childElementCount > 0;
+      options.scrollTop = 0;
+    }
+
+    const buttons = Array.from(document.querySelectorAll("[data-picker-for]"));
+    function syncPickerButtons() {
+      for (const button of buttons) {
+        const select = document.getElementById(button.dataset.pickerFor);
+        button.firstElementChild.textContent = select.selectedOptions[0].textContent;
+        button.disabled = select.disabled;
+      }
+    }
+
+    document.getElementById("reportLocationClose").addEventListener("click", () => dialog.close());
+    search.addEventListener("input", renderOptions);
+    for (const button of buttons) {
+      const select = document.getElementById(button.dataset.pickerFor);
+      select.parentElement.dataset.pickerReady = "";
+      button.addEventListener("click", () => {
+        activeSelect = select;
+        title.textContent = select === departmentSelect ? "Elegir departamento" : "Elegir ciudad";
+        search.placeholder = select === departmentSelect ? "Buscar departamento" : "Buscar ciudad";
+        search.setAttribute("aria-label", search.placeholder);
+        search.value = "";
+        renderOptions();
+        dialog.showModal();
+      });
+      select.addEventListener("change", syncPickerButtons);
+      select.addEventListener("invalid", event => {
+        if (!mobileLayout.matches) return;
+        event.preventDefault();
+        const firstInvalid = select.form.querySelector("input:invalid, select:invalid, textarea:invalid");
+        if (firstInvalid === select && !dialog.open) {
+          button.focus();
+          button.click();
+        }
+      });
+    }
+    syncPickerButtons();
+  }
 });
 </script>
 

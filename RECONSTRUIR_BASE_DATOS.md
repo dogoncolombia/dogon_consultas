@@ -61,8 +61,18 @@ contraseña en texto ni por un hash de otro algoritmo.
 
 ## Primer administrador, si no existe respaldo de usuarios
 
-Registra tu propia cuenta desde `/register` para que Flask genere el hash correcto.
-Después, en el SQL Editor, sustituye el correo de este ejemplo por el tuyo y ejecuta
+Para crear una cuenta administradora separada sin pasar por el registro de
+clientes, ejecuta en la carpeta del proyecto:
+
+```powershell
+python -m flask --app app crear-admin --correo TU_CORREO
+```
+
+El comando pide la contraseña de forma oculta y crea una cuenta activa en el
+Supabase configurado. En el celular, **Pendientes** abre las solicitudes gratuitas.
+
+Si ya registraste la cuenta que quieres convertir, sustituye el correo de este
+ejemplo por el tuyo en el SQL Editor y ejecuta
 este bloque una sola vez. Solo activa esa cuenta y le asigna el rol administrativo;
 no inventa pagos ni carga saldo. La recarga inicial queda pendiente hasta que se
 procese un pago real.
@@ -146,15 +156,10 @@ end $$;
 El SQL no corrige estos comportamientos de `app.py`, que deben tenerse en cuenta
 antes de volver a exponer la aplicación en producción:
 
-- Las tres rutas administrativas de recargas no tienen aplicado el decorador
-  `@admin_required`, aunque la función existe. RLS no compensa esto cuando Flask
-  usa la clave del servidor.
-- `/saldo/recarga-demo` abona saldo sin un pago real a un usuario que haya iniciado
-  sesión. Wompi y notificaciones siguen siendo funciones de demostración.
-- La aprobación y el cobro hacen varias peticiones independientes. Un fallo parcial
+- El cobro de consultas hace varias peticiones independientes. Un fallo parcial
   o solicitudes simultáneas pueden dejar movimientos y saldos inconsistentes.
+- Wompi sigue siendo una integración de demostración.
 - Rechazar cualquier recarga desactiva al usuario, incluso si ya tenía cuenta activa.
-- La recarga de billetera usa un número WhatsApp de ejemplo en `app.py`.
 
 Estos son hallazgos del código, no errores que se resuelvan recreando tablas.
 No se ha modificado `app.py` ni ejecutado escrituras contra tu Supabase.

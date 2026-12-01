@@ -226,6 +226,11 @@
       </div>
 
       <h5 class="bank-title">Recargar saldo</h5>
+      {% if recharge_manager %}
+      <a class="btn btn-outline-primary btn-sm mb-3" href="{{ url_for('admin_recargas_pendientes') }}">
+        <i class="bi bi-inbox" aria-hidden="true"></i> Gestionar recargas
+      </a>
+      {% endif %}
 
       <p class="bank-text">
         Solicita una recarga y confirma tu pago para que el valor sea validado y abonado a tu cuenta.

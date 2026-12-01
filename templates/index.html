@@ -188,52 +188,52 @@
     border:1px solid rgba(148,163,184,.12);
   }
 
-  .map-access-zone{
-    position:relative;
-  }
-
-  .map-detail-lock-wrap{
-    position:relative;
-  }
-
-  .protected-map-content{
-    position:relative;
-  }
-
-  .map-access-zone.is-locked .protected-map-content{
-    filter: blur(8px);
-    opacity:.62;
-    pointer-events:none;
-    user-select:none;
-  }
-
-  .map-access-zone.is-locked .protected-map-content::after{
-    content:"";
-    position:absolute;
-    inset:0;
-    background:rgba(248,250,252,.32);
-  }
-
-  .map-lock-overlay{
-    position:absolute;
-    inset:-8px;
-    z-index:1200;
+  .public-map-header,
+  .public-map-actions{
     display:flex;
     align-items:center;
-    justify-content:center;
-    padding:24px;
-    cursor:pointer;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
   }
 
-  .map-lock-card{
-    width:min(460px, 100%);
-    border-radius:24px;
-    padding:24px;
-    background:rgba(255,255,255,.96);
-    border:1px solid rgba(148,163,184,.28);
-    box-shadow:0 24px 60px rgba(15,23,42,.22);
+  .public-map-total{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin:0;
+    color:var(--slate-500);
+    font-size:14px;
+  }
+
+  .public-map-total strong{
+    color:#2859ce;
+    font-size:clamp(26px, 4vw, 34px);
+    line-height:1;
+  }
+
+  .public-map-card .map-panel,
+  .public-map-card #map{
+    min-height:0;
+    height:clamp(360px, 60svh, 560px);
+    background:#edf3fa;
+  }
+
+  .public-map-status{
+    position:absolute;
+    inset:0;
+    z-index:400;
+    display:grid;
+    place-items:center;
+    margin:0;
+    padding:18px;
+    color:var(--slate-500);
     text-align:center;
-    backdrop-filter: blur(16px);
+    pointer-events:none;
+  }
+
+  .public-map-status[hidden]{
+    display:none;
   }
 
   .map-lock-icon{
@@ -248,27 +248,6 @@
     background:linear-gradient(135deg, #0f172a 0%, #2563eb 100%);
     box-shadow:0 12px 26px rgba(37,99,235,.26);
     font-size:24px;
-  }
-
-  .map-lock-title{
-    font-size:22px;
-    font-weight:900;
-    color:var(--slate-900);
-    margin-bottom:8px;
-  }
-
-  .map-lock-text{
-    color:var(--slate-500);
-    font-size:14px;
-    line-height:1.5;
-    margin-bottom:18px;
-  }
-
-  .map-lock-actions{
-    display:flex;
-    justify-content:center;
-    flex-wrap:wrap;
-    gap:10px;
   }
 
   #map{
@@ -1146,17 +1125,13 @@
     </div>
   </section>
 
-  <div class="map-access-zone {% if not current_user %}is-locked{% endif %}" id="mapAccessZone">
+  {% if current_user %}
   <section class="mb-4">
     <div class="row g-3">
       <div class="col-md-3">
         <div class="stats-card">
           <div class="stats-label">Total reportados</div>
-          <div
-            class="stats-value"
-            id="statTotalReportadosPais"
-            {% if not current_user %}data-counter-target="{{ public_report_count|default(0) }}"{% endif %}
-          >0</div>
+          <div class="stats-value" id="statTotalReportadosPais">0</div>
           <div class="stats-helper">Reportados activos en Colombia</div>
         </div>
       </div>
@@ -1165,8 +1140,6 @@
     </div>
   </section>
 
-    <div class="map-detail-lock-wrap">
-    <div class="protected-map-content">
   <section class="mt-4">
     <div class="row g-4 align-items-stretch">
       <div class="col-xl-8">
@@ -1220,52 +1193,54 @@
       </div>
     </div>
   </section>
+  {% else %}
+  <section class="dashboard-card public-map-card p-3 p-md-4 mb-4" aria-labelledby="publicMapTitle">
+    <header class="public-map-header mb-3">
+      <div>
+        <h2 class="section-title mb-2" id="publicMapTitle">Mapa de reportes en Colombia</h2>
+        <p class="public-map-total">
+          {% if public_report_count is not none %}
+          <strong>{{ "{:,}".format(public_report_count).replace(",", ".") }}</strong>
+          {{ 'caso activo en Colombia' if public_report_count == 1 else 'casos activos en Colombia' }}
+          {% else %}
+          Total de casos no disponible
+          {% endif %}
+        </p>
+      </div>
+      <button type="button" class="btn btn-outline-primary btn-sm" id="resetMapBtn">
+        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reiniciar vista
+      </button>
+    </header>
+    <div class="map-panel">
+      <div id="map" aria-label="Mapa de Colombia por departamentos"></div>
+      <p class="public-map-status" id="publicMapStatus" role="status">Cargando mapa de Colombia…</p>
     </div>
+    <div class="public-map-actions mt-3">
+      <p class="section-subtitle mb-0">Selecciona un departamento para consultar el detalle.</p>
+      <a href="{{ url_for('login') }}" class="btn btn-primary" id="publicMapDetailsBtn">
+        <i class="bi bi-lock" aria-hidden="true"></i> Ver detalle
+      </a>
+    </div>
+  </section>
 
-    {% if not current_user %}
-      <div class="map-lock-overlay" id="mapLockOverlay" role="button" tabindex="0">
-        <div class="map-lock-card">
-          <div class="map-lock-icon">
-            <i class="bi bi-lock-fill"></i>
-          </div>
-          <div class="map-lock-title">Datos protegidos</div>
-          <div class="map-lock-text">
-            Hay <strong>{{ public_report_count|default(0) }}</strong> reportados activos. Inicia sesión o regístrate para ver ciudades, mapa y casos.
-          </div>
-          <div class="map-lock-actions">
-            <a href="{{ url_for('login') }}" class="btn btn-primary px-4">
-              Iniciar sesión
-            </a>
-            <a href="{{ url_for('register') }}" class="btn btn-warning px-4">
-              Registrarse
-            </a>
+  <div class="modal fade" id="mapLoginRequiredModal" tabindex="-1" aria-hidden="true" aria-labelledby="mapLoginRequiredTitle" aria-describedby="mapLoginRequiredText">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4">
+        <div class="modal-body p-4 text-center">
+          <div class="map-lock-icon"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i></div>
+          <h2 class="h5 fw-bold mb-2" id="mapLoginRequiredTitle">Accede al detalle de los reportes</h2>
+          <p class="fw-semibold mb-2" id="mapLoginRequiredDepartment" hidden></p>
+          <p class="text-muted mb-4" id="mapLoginRequiredText">Regístrate o inicia sesión para consultar las ciudades y los detalles de los reportes.</p>
+          <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <a href="{{ url_for('register') }}" class="btn btn-primary px-4">Registrarse</a>
+            <a href="{{ url_for('login') }}" class="btn btn-outline-primary px-4">Iniciar sesión</a>
+            <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cerrar</button>
           </div>
         </div>
       </div>
-
-      <div class="modal fade" id="mapLoginRequiredModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4">
-            <div class="modal-body p-4 text-center">
-              <div class="map-lock-icon">
-                <i class="bi bi-shield-lock-fill"></i>
-              </div>
-              <h5 class="fw-bold mb-2">Debes iniciar sesión</h5>
-              <p class="text-muted mb-4">
-                Hay {{ public_report_count|default(0) }} reportados activos. Inicia sesión o regístrate para ver ciudades, mapa y casos.
-              </p>
-              <div class="d-flex gap-2 justify-content-center flex-wrap">
-                <a href="{{ url_for('login') }}" class="btn btn-primary px-4">Iniciar sesión</a>
-                <a href="{{ url_for('register') }}" class="btn btn-warning px-4">Registrarse</a>
-                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cerrar</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    {% endif %}
     </div>
   </div>
+  {% endif %}
 </div>
 
 <section class="pqrsf-entry" aria-labelledby="home-pqrsf-title">
@@ -1279,7 +1254,7 @@
   <a class="btn btn-primary px-4" href="{{ url_for('pqrsf.form') }}">Enviar una PQRSF</a>
 </section>
 <footer class="home-secondary-links" aria-label="Enlaces secundarios">
-  <a href="{{ url_for('free_reports.request_form') }}">Consultar reportados gratis</a>
+  <a href="{{ url_for('free_reports.request_form') }}">Consultar gratis</a>
 </footer>
 
 <!-- BOTÓN FLOTANTE DE WHATSAPP -->
@@ -1317,6 +1292,7 @@
   </button>
 </div>
 
+{% if current_user %}
 <div class="modal fade tutorial-modal" id="dogonTutorialModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
     <div class="modal-content">
@@ -1427,9 +1403,6 @@
   </div>
 </div>
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     const tutorialStorageKey = "dogon_tutorial_aceptado_v1";
@@ -1526,6 +1499,7 @@
     tutorialModal.show();
   });
 </script>
+{% endif %}
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
@@ -1563,63 +1537,33 @@
   });
 </script>
 <script>
-  const MAP_DATA_LOCKED = {{ 'true' if not current_user else 'false' }};
+  (() => {
+  const isPublicMap = {{ (not current_user)|tojson }};
+  const publicDepartmentCounts = {{ public_department_counts|default({})|tojson }};
+  const publicMapStatus = document.getElementById("publicMapStatus");
+  const detailsLink = document.getElementById("publicMapDetailsBtn");
+  const accessModal = document.getElementById("mapLoginRequiredModal");
 
-  document.addEventListener("DOMContentLoaded", function () {
-    const overlay = document.getElementById("mapLockOverlay");
-    const modalEl = document.getElementById("mapLoginRequiredModal");
-    const modal = modalEl && typeof bootstrap !== "undefined"
-      ? new bootstrap.Modal(modalEl)
-      : null;
-    const counter = document.querySelector("[data-counter-target]");
+  function showMapAccessMessage(departmentName, trigger) {
+    const department = document.getElementById("mapLoginRequiredDepartment");
+    department.textContent = departmentName;
+    department.hidden = !departmentName;
+    accessModal.addEventListener("hidden.bs.modal", () => trigger.focus(), { once: true });
+    bootstrap.Modal.getOrCreateInstance(accessModal).show(trigger);
+  }
 
-    if (counter) {
-      const target = Number(counter.dataset.counterTarget || 0);
-      const duration = 850;
-      const start = performance.now();
+  if (detailsLink) {
+    detailsLink.addEventListener("click", function (event) {
+      if (typeof bootstrap === "undefined") return;
+      event.preventDefault();
+      showMapAccessMessage("", detailsLink);
+    });
+  }
 
-      function animateCounter(now) {
-        const progress = Math.min((now - start) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        const value = Math.round(target * eased);
-
-        counter.textContent = formatNumber(value);
-
-        if (progress < 1) {
-          requestAnimationFrame(animateCounter);
-        } else {
-          counter.textContent = formatNumber(target);
-        }
-      }
-
-      requestAnimationFrame(animateCounter);
-    }
-
-    function showMapAccessMessage() {
-      if (modal) {
-        modal.show();
-      } else {
-        alert("Debes iniciar sesión o registrarte para ver los datos.");
-      }
-    }
-
-    if (overlay) {
-      overlay.addEventListener("click", function (event) {
-        if (event.target.closest("a")) {
-          return;
-        }
-
-        showMapAccessMessage();
-      });
-
-      overlay.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          showMapAccessMessage();
-        }
-      });
-    }
-  });
+  if (typeof L === "undefined") {
+    if (publicMapStatus) publicMapStatus.textContent = "El mapa no está disponible en este momento.";
+    return;
+  }
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -1643,12 +1587,24 @@
     return new Intl.NumberFormat("es-CO").format(Number(value || 0));
   }
 
+  const reportTimeFormatter = new Intl.DateTimeFormat("es-CO", {
+    timeZone: "America/Bogota",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+
   function normalizeText(value) {
     return String(value || "")
       .trim()
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function publicDepartmentCount(name) {
+    const key = normalizeText(name).replace(/[^a-z0-9]/g, "");
+    return publicDepartmentCounts[key] || 0;
   }
 
   function getRiskText(total) {
@@ -1740,7 +1696,7 @@ const map = L.map("map", {
   zoomControl: true,
   attributionControl: false,
   dragging: true,
-  scrollWheelZoom: true,
+  scrollWheelZoom: !isPublicMap,
   doubleClickZoom: true,
   boxZoom: true,
   keyboard: true,
@@ -1750,7 +1706,7 @@ const map = L.map("map", {
   zoomDelta: 0.25,
 
   // Evita que el mapa quede demasiado alejado
-  minZoom: 5.35,
+  minZoom: isPublicMap ? 4 : 5.35,
   maxZoom: 12,
 
   maxBounds: MAP_MAX_BOUNDS,
@@ -1758,13 +1714,15 @@ const map = L.map("map", {
 });
 
 function ajustarVistaInicialMapa(animado = false) {
-  map.fitBounds(COLOMBIA_INITIAL_BOUNDS, {
-    paddingTopLeft: [20, 60],
-    paddingBottomRight: [20, 20],
+  map.fitBounds(isPublicMap ? COLOMBIA_MAX_BOUNDS : COLOMBIA_INITIAL_BOUNDS, {
+    paddingTopLeft: isPublicMap ? [14, 16] : [20, 60],
+    paddingBottomRight: isPublicMap ? [14, 16] : [20, 20],
     maxZoom: 6.15,
     animate: animado,
     duration: 1.1
   });
+
+  if (isPublicMap) return;
 
   setTimeout(function () {
     if (map.getZoom() < 5.75) {
@@ -1795,7 +1753,7 @@ ajustarVistaInicialMapa(false);
 
   function defaultDepartmentStyle() {
     return {
-      color: "#cbd5e1",
+      color: isPublicMap ? "#7e9bb7" : "#cbd5e1",
       weight: 1.1,
       fillColor: "#eef6ff",
       fillOpacity: 0.78
@@ -1804,9 +1762,9 @@ ajustarVistaInicialMapa(false);
 
   function departmentWithReportsStyle() {
     return {
-      color: "#bfdbfe",
+      color: isPublicMap ? "#4f76ba" : "#bfdbfe",
       weight: 1.4,
-      fillColor: "#dbeafe",
+      fillColor: isPublicMap ? "#a9c7f5" : "#dbeafe",
       fillOpacity: 0.70
     };
   }
@@ -1833,6 +1791,10 @@ ajustarVistaInicialMapa(false);
   }
 
   function departmentHasReports(departmentName) {
+    if (isPublicMap) {
+      return publicDepartmentCount(departmentName) > 0;
+    }
+
     if (!currentPayload || !currentPayload.departamentos) {
       return false;
     }
@@ -1879,17 +1841,25 @@ ajustarVistaInicialMapa(false);
       }
 
       const hasReports = departmentHasReports(departmentName);
+      if (isPublicMap && !hasReports) {
+        return;
+      }
+
       const isSelected = normalizeText(departmentName) === normalizeText(selectedDepartment);
+      const labelText = isPublicMap
+        ? `${departmentName} · ${formatNumber(publicDepartmentCount(departmentName))}`
+        : departmentName;
 
       const labelHtml = `
         <div class="department-name-label ${hasReports ? "has-reports" : ""} ${isSelected ? "is-selected" : ""}">
-          ${escapeHtml(departmentName)}
+          ${escapeHtml(labelText)}
         </div>
       `;
 
       const labelMarker = L.marker(center, {
         pane: "labelsPane",
         interactive: true,
+        title: labelText,
         icon: L.divIcon({
           className: "",
           html: labelHtml,
@@ -1899,7 +1869,7 @@ ajustarVistaInicialMapa(false);
       }).addTo(departmentLabelsLayer);
 
       labelMarker.on("click", function() {
-        selectDepartment(departmentName);
+        selectDepartment(departmentName, labelMarker.getElement());
       });
     });
   }
@@ -1941,7 +1911,20 @@ ajustarVistaInicialMapa(false);
     ajustarVistaInicialMapa(true);
   }
 
-  function selectDepartment(departmentName) {
+  function selectDepartment(departmentName, trigger) {
+    if (isPublicMap) {
+      if (typeof bootstrap === "undefined") {
+        window.location.assign(detailsLink.href);
+        return;
+      }
+      const total = publicDepartmentCount(departmentName);
+      const label = {{ (public_report_count is not none)|tojson }}
+        ? `${departmentName} · ${formatNumber(total)} ${total === 1 ? "caso activo" : "casos activos"}`
+        : departmentName;
+      showMapAccessMessage(label, trigger || map.getContainer());
+      return;
+    }
+
     selectedDepartment = departmentName;
 
     const deptData = getDepartmentData(departmentName);
@@ -2042,7 +2025,10 @@ ajustarVistaInicialMapa(false);
   }
 
   fetch("https://raw.githubusercontent.com/caticoa3/colombia_mapa/master/co_2018_MGN_DPTO_POLITICO.geojson")
-    .then(res => res.json())
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
     .then(geojson => {
       geoLayer = L.geoJSON(geojson, {
         pane: "geoPane",
@@ -2075,10 +2061,11 @@ ajustarVistaInicialMapa(false);
       }).addTo(map);
 
       fitCountryView();
-      renderDepartmentLabels();
+      if (publicMapStatus) publicMapStatus.hidden = true;
     })
     .catch(err => {
       console.error("Error cargando geojson de Colombia:", err);
+      if (publicMapStatus) publicMapStatus.textContent = "El mapa no está disponible en este momento.";
     });
 
   function renderEmptyState() {
@@ -2277,6 +2264,10 @@ ajustarVistaInicialMapa(false);
     rankingContainer.innerHTML = data.slice(0, 8).map((item) => {
       const total = Number(item.total || 1);
       const width = Math.max(10, Math.round((total / maxTotal) * 100));
+      const reportDate = new Date(item.ultimo_reporte ?? NaN);
+      const timeLabel = Number.isNaN(reportDate.getTime())
+        ? "<span>Hora no disponible</span>"
+        : `<time class="text-nowrap" datetime="${reportDate.toISOString()}" title="Hora de Colombia">${reportTimeFormatter.format(reportDate)}</time>`;
 
       return `
         <div class="ranking-item">
@@ -2306,9 +2297,9 @@ ajustarVistaInicialMapa(false);
             </button>
           </div>
 
-          <div class="d-flex justify-content-between mt-2 small text-secondary fw-semibold">
+          <div class="d-flex flex-wrap justify-content-between gap-2 mt-2 small text-secondary fw-semibold">
             <span>Reporte de hoy</span>
-            <span>${escapeHtml(item.ultimo_reporte || "")}</span>
+            ${timeLabel}
           </div>
         </div>
       `;
@@ -2390,10 +2381,11 @@ ajustarVistaInicialMapa(false);
       });
   }
 
-  if (!MAP_DATA_LOCKED) {
+  if (!isPublicMap) {
     cargarReportesMapa();
     setInterval(cargarReportesMapa, 15000);
   }
+  })();
 </script>
 
 {% endblock %}

@@ -7,14 +7,25 @@
       {% if receipt %}
       <div id="free-lookup-result" tabindex="-1">
         <h1 class="h3 fw-bold mb-3">Solicitud recibida</h1>
-        <p>Revisaremos tu identidad en un plazo de hasta 24 horas. Una vez verificada, un miembro del equipo te contactará al WhatsApp que indicaste.</p>
+        <p>La verificación puede tardar hasta 24 horas desde el envío. Dogon te contactará al WhatsApp que indicaste cuando termine la revisión.</p>
         <p class="text-break"><strong>Folio</strong> <span class="font-monospace">{{ receipt }}</span></p>
-        <a class="btn btn-outline-primary" href="{{ url_for('index') }}">Volver al inicio</a>
+        {% if whatsapp_notice_url %}
+        <p class="small text-muted">Abre el chat con el folio listo y pulsa <strong>Enviar</strong> en WhatsApp para avisar a Dogon.</p>
+        {% endif %}
+        <div class="d-grid gap-2 d-sm-flex">
+          {% if whatsapp_notice_url %}
+          <a class="btn btn-success" href="{{ whatsapp_notice_url }}" target="_blank" rel="noopener noreferrer">
+            <i class="bi bi-whatsapp" aria-hidden="true"></i> Avisar por WhatsApp
+          </a>
+          {% endif %}
+          <a class="btn btn-outline-primary" href="{{ url_for('index') }}">Volver al inicio</a>
+        </div>
       </div>
       {% else %}
       <h1 class="h3 fw-bold mb-2">Consultar reportados gratis</h1>
-      <p class="text-muted mb-4">Solicita una consulta sobre tu propio documento en Dogon. La verificación es manual y puede tardar hasta 24 horas.</p>
-      {% if error %}<div class="border border-warning-subtle rounded bg-warning-subtle text-warning-emphasis p-3 mb-3" role="alert">{{ error }} Vuelve a adjuntar las fotos antes de enviar.</div>{% endif %}
+      <p class="text-muted mb-3">Consulta sobre tu propio documento sin crear una cuenta ni pagar. La verificación es manual y puede tardar hasta 24 horas.</p>
+      {% if error %}<div class="border border-warning-subtle rounded bg-warning-subtle text-warning-emphasis p-3 mb-3" role="alert">{{ error }}{% if reattach_photos %} Vuelve a adjuntar las fotos antes de enviar.{% endif %}</div>{% endif %}
+      <a class="btn btn-outline-primary btn-sm mb-4" href="{{ url_for('.request_receipt') }}">Ver mi último comprobante</a>
       <form method="post" enctype="multipart/form-data">
         <input type="hidden" name="token" value="{{ token }}">
         <fieldset class="row g-3 mb-4">
@@ -53,7 +64,7 @@
           <input id="consent" class="form-check-input" name="consent" type="checkbox" value="yes"{% if consent %} checked{% endif %} required>
           <label class="form-check-label" for="consent">Declaro que soy titular de la cédula y del número indicado. Autorizo a Dogon a usar estos datos y las fotos para verificar mi identidad, atender la consulta y contactarme por WhatsApp.</label>
         </div>
-        <div class="d-grid"><button class="btn btn-primary" type="submit">Enviar datos</button></div>
+        <div class="d-grid"><button class="btn btn-primary" type="submit">Consultar gratis</button></div>
       </form>
       {% endif %}
     </div>

@@ -113,7 +113,7 @@ create table if not exists public.query_history (
 
 create table if not exists public.negative_reports (
     id uuid primary key default gen_random_uuid(),
-    -- El formulario actual envía target_document=None deliberadamente.
+    -- Documento opcional guardado como texto para conservar los ceros iniciales.
     target_document text,
     target_name text not null,
     phone text,
@@ -207,7 +207,15 @@ alter table public.negative_reports
     add column if not exists department text,
     add column if not exists city text,
     add column if not exists lat double precision,
-    add column if not exists lng double precision;
+    add column if not exists lng double precision,
+    add column if not exists guide_file bytea,
+    add column if not exists guide_extension text
+        constraint negative_reports_guide_valid check (
+            (guide_file is null and guide_extension is null)
+            or (guide_file is not null and guide_extension is not null
+                and guide_extension in ('pdf', 'jpg', 'png')
+                and octet_length(guide_file) between 1 and 5242880)
+        );
 
 create index if not exists idx_users_pending_token on public.users(pending_token);
 create index if not exists idx_recargas_user_estado_id on public.recargas(user_id, estado, id desc);
@@ -253,6 +261,75 @@ begin
     execute format('revoke all privileges on sequence %s from public, anon, authenticated', recharge_sequence);
     execute format('grant usage, select on sequence %s to service_role', recharge_sequence);
 end $$;
+
+create or replace function public.resolver_recarga_dogon(
+    p_recarga_id bigint, p_admin_id uuid, p_decision text
+) returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+    solicitud public.recargas%rowtype;
+begin
+    if not exists (
+        select 1 from public.users
+        where id = p_admin_id and email = 'dogoncolombia@gmail.com'
+          and rol = 'admin' and activo is true and estado_cuenta = 'activo'
+    ) then
+        return 'sin_permiso';
+    end if;
+    if p_decision is null or p_decision not in ('aprobar', 'rechazar') then
+        return 'decision_invalida';
+    end if;
+
+    select * into solicitud from public.recargas
+    where id = p_recarga_id for update;
+
+    if not found then
+        return 'no_encontrada';
+    end if;
+    if solicitud.estado is distinct from 'pendiente' then
+        return 'ya_procesada';
+    end if;
+
+    if p_decision = 'aprobar' then
+        if solicitud.valor <= 0 or solicitud.valor = 'NaN'::numeric then
+            return 'valor_invalido';
+        end if;
+
+        update public.users
+        set saldo = coalesce(saldo, balance, 0) + solicitud.valor,
+            balance = coalesce(saldo, balance, 0) + solicitud.valor,
+            activo = true, is_active = true, estado_cuenta = 'activo', updated_at = now()
+        where id = solicitud.user_id;
+
+        update public.recargas
+        set estado = 'aprobado', approved_by = p_admin_id, approved_at = now(),
+            observacion = 'Recarga aprobada. Valor abonado: ' || solicitud.valor::text
+        where id = solicitud.id;
+
+        insert into public.balance_transactions (user_id, amount, transaction_type, description, reference)
+        values (solicitud.user_id, solicitud.valor, 'recharge_approved', 'Recarga aprobada', 'recarga_' || solicitud.id);
+
+        return 'aprobada';
+    end if;
+
+    update public.recargas
+    set estado = 'rechazado', approved_by = p_admin_id, rejected_at = now(),
+        observacion = 'Recarga rechazada por admin'
+    where id = solicitud.id;
+
+    update public.users
+    set activo = false, is_active = false, estado_cuenta = 'pendiente_pago', updated_at = now()
+    where id = solicitud.user_id;
+
+    return 'rechazada';
+end;
+$$;
+
+revoke all privileges on function public.resolver_recarga_dogon(bigint, uuid, text)
+from public, anon, authenticated;
+grant execute on function public.resolver_recarga_dogon(bigint, uuid, text) to service_role;
 
 notify pgrst, 'reload schema';
 commit;

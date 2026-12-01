@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -138,6 +139,8 @@ def main():
         sql("create database fresh; create database legacy;", "postgres")
         schema = (ROOT / "schema.sql").read_text(encoding="utf-8-sig")
         free_report_migration = (ROOT / "migrar_consultas_gratuitas.sql").read_text(encoding="utf-8-sig")
+        guide_migration = (ROOT / "migrar_guias_reportes.sql").read_text(encoding="utf-8-sig")
+        recharge_migration = (ROOT / "migrar_aprobacion_recargas.sql").read_text(encoding="utf-8-sig")
         sql(schema)
         check_app_contract(sql)
         for table in sorted(TABLES):
@@ -203,6 +206,54 @@ def main():
         reset role;
         """)
         print("OK: registro, recargas, reporte sin documento, consulta, saldo, referencias y email unico")
+
+        sql(recharge_migration)
+        sql("""
+            set role service_role;
+            insert into public.users (id, full_name, email, password_hash, rol, activo, estado_cuenta)
+            values ('44444444-4444-4444-4444-444444444444', 'Operador', 'dogoncolombia@gmail.com', 'hash-ficticio', 'admin', true, 'activo'),
+                   ('55555555-5555-5555-5555-555555555555', 'Otro admin', 'otro@example.invalid', 'hash-ficticio', 'admin', true, 'activo');
+            insert into public.recargas (id, user_id, valor, tipo, estado)
+            values (9001, '11111111-1111-1111-1111-111111111111', 8000.25, 'recarga_manual_whatsapp', 'pendiente'),
+                   (9002, '11111111-1111-1111-1111-111111111111', 8000, 'recarga_manual_whatsapp', 'pendiente');
+        """)
+        resolve_sql = (
+            "set role service_role; select public.resolver_recarga_dogon"
+            "(9001, '44444444-4444-4444-4444-444444444444', 'aprobar');"
+        )
+        assert sql("set role service_role; select public.resolver_recarga_dogon(9001, "
+                   "'55555555-5555-5555-5555-555555555555', 'aprobar');").splitlines()[-1] == "sin_permiso"
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(lambda query: sql(query).splitlines()[-1], [resolve_sql, resolve_sql]))
+        assert sorted(results) == ["aprobada", "ya_procesada"], results
+        assert sql("""
+            select (select count(*) = 1 and sum(amount) = 8000.25
+                    from public.balance_transactions where reference = 'recarga_9001')
+                and (select saldo = 15600.25 and balance = 15600.25 and activo
+                     from public.users where id = '11111111-1111-1111-1111-111111111111')
+                and (select estado = 'aprobado' and approved_by = '44444444-4444-4444-4444-444444444444'
+                     from public.recargas where id = 9001);
+        """) == "t"
+        assert sql("select not has_function_privilege('anon', "
+                   "'public.resolver_recarga_dogon(bigint,uuid,text)', 'EXECUTE') "
+                   "and not has_function_privilege('authenticated', "
+                   "'public.resolver_recarga_dogon(bigint,uuid,text)', 'EXECUTE');") == "t"
+
+        sql("alter table public.balance_transactions add constraint test_rechaza_movimiento "
+            "check (reference is distinct from 'recarga_9002');")
+        try:
+            sql(resolve_sql.replace("9001", "9002"))
+        except RuntimeError as error:
+            assert "test_rechaza_movimiento" in str(error), error
+        else:
+            raise AssertionError("La aprobación tenía que revertirse al fallar el movimiento")
+        assert sql("""
+            select (select estado = 'pendiente' from public.recargas where id = 9002)
+                and (select saldo = 15600.25
+                     from public.users where id = '11111111-1111-1111-1111-111111111111');
+        """) == "t"
+        sql("alter table public.balance_transactions drop constraint test_rechaza_movimiento;")
+        print("OK: recargas exclusivas, abono concurrente único y reversión ante fallo del movimiento")
 
         sql("""
         set role service_role;
@@ -280,6 +331,9 @@ def main():
         """, "legacy")
         original = {t: json.loads(sql(f"select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.{t} t;", "legacy"))
                     for t in sorted(TABLES - {"recargas", "free_report_requests"})}
+        sql(guide_migration, "legacy")
+        sql(guide_migration, "legacy")
+        assert sql("select guide_file is null and guide_extension is null from negative_reports;", "legacy") == "t"
         sql(schema, "legacy")
         migrated = snapshot("legacy")
         for table, rows in original.items():
@@ -288,6 +342,24 @@ def main():
                 assert all(actual[row["id"]][k] == v for k, v in row.items()), table
         assert sql("select saldo=balance and activo=is_active and estado_cuenta='activo' from users where email='anterior@example.invalid';", "legacy") == "t"
         assert sql("select saldo=balance and not activo and estado_cuenta='pendiente_pago' from users where email='inactivo@example.invalid';", "legacy") == "t"
+        sql("""
+            set role service_role;
+            update negative_reports
+            set guide_file=decode('255044462d', 'hex'), guide_extension='pdf'
+            where target_document='00123';
+            do $$ begin
+                if not exists (select 1 from negative_reports where target_document='00123'
+                    and encode(guide_file, 'hex')='255044462d' and guide_extension='pdf') then
+                    raise exception 'No se guardo la guia';
+                end if;
+                begin
+                    update negative_reports set guide_extension=null where target_document='00123';
+                    raise exception 'Se acepto una guia sin extension';
+                exception when check_violation then null;
+                end;
+            end $$;
+        """, "legacy")
+        print("OK: migracion de guias, escritura atomica y reporte anterior conservado")
         # Discrepancias previas no se corrigen ni se ocultan silenciosamente.
         sql("update users set saldo=0 where email='anterior@example.invalid';", "legacy")
         before = snapshot("legacy")
