@@ -24,7 +24,6 @@ CATEGORIES = {
 }
 FIELD_LIMITS = {"name": 120, "email": 254, "phone": 25, "subject": 120, "description": 4000, "category": 16}
 MAX_FORM_AGE = 30 * 60
-EMAIL_UNAVAILABLE = "El envío automático está temporalmente fuera de servicio."
 
 
 def read_attachment(upload):
@@ -94,24 +93,21 @@ def oversized_request(_error):
 
 @pqrsf.route("/pqrsf", methods=["GET", "POST"])
 def form():
-    email_configured = pqrsf_email_configured()
-    if not current_app.secret_key or current_app.secret_key == "dev-secret-change-me":
-        current_app.logger.error("Configura un SECRET_KEY propio para recibir PQRSF.")
-        return render_template(
-            "pqrsf.html", categories=CATEGORIES, fields={}, errors={}, token="",
-            message=EMAIL_UNAVAILABLE, email_configured=False, contact_email=PQRSF_RECIPIENT,
-        ), 503 if request.method == "POST" else 200
+    signer = None
+    browser_id = None
+    if current_app.secret_key not in (None, "", "dev-secret-change-me"):
+        signer = URLSafeTimedSerializer(current_app.secret_key, salt="pqrsf-v1")
+        browser_id = session.get("pqrsf_browser")
+        if browser_id is None:
+            browser_id = session["pqrsf_browser"] = uuid4().hex
 
-    signer = URLSafeTimedSerializer(current_app.secret_key, salt="pqrsf-v1")
-    browser_id = session.get("pqrsf_browser")
-    if browser_id is None:
-        browser_id = session["pqrsf_browser"] = uuid4().hex
+    email_configured = signer is not None and pqrsf_email_configured()
 
     def new_token():
-        return signer.dumps([browser_id, str(uuid4())])
+        return signer.dumps([browser_id, str(uuid4())]) if signer else ""
 
     if request.method == "GET":
-        receipt = session.pop("pqrsf_receipt", None)
+        receipt = session.pop("pqrsf_receipt", None) if signer else None
         message = None
         if request.args.get("adjunto") == "grande":
             message = "El adjunto debe pesar máximo 5 MB."
@@ -139,20 +135,24 @@ def form():
             manual_delivery=manual_delivery, offer_manual_delivery=status == 503 and email_configured,
         ), status
 
-    try:
-        token_browser, reference = signer.loads(token, max_age=MAX_FORM_AGE)
-        if not compare_digest(browser_id, token_browser):
-            raise BadData("Different browser")
-    except BadData:
-        token = new_token()
-        return show_error("El formulario venció. Revisa tus datos y vuelve a enviarlo.")
+    if signer:
+        try:
+            token_browser, reference = signer.loads(token, max_age=MAX_FORM_AGE)
+            if not compare_digest(browser_id, token_browser):
+                raise BadData("Different browser")
+        except BadData:
+            token = new_token()
+            return show_error("El formulario venció. Revisa tus datos y vuelve a enviarlo.")
+    else:
+        # Preparing text for the visitor's mail app has no delivery or session side effects.
+        reference = str(uuid4())
 
     if request.form.get("website"):
         return show_error("No pudimos procesar el formulario.")
 
     now = time()
-    recent = {key: stamp for key, stamp in session.get("pqrsf_sent", {}).items()
-              if now - stamp < MAX_FORM_AGE}
+    sent = session.get("pqrsf_sent", {}) if signer else {}
+    recent = {key: stamp for key, stamp in sent.items() if now - stamp < MAX_FORM_AGE}
     if reference not in recent:
         if not manual_delivery and sum(now - stamp < 600 for stamp in recent.values()) >= 3:
             return show_error("Has enviado varias solicitudes. Espera unos minutos e inténtalo de nuevo.", 429)

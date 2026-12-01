@@ -761,6 +761,38 @@ class DesignAndReportsTests(unittest.TestCase):
         self.assertIn('/bootstrap.bundle.min.js.map', csp)
         self.assertNotIn('api.brevo.com', csp)
 
+    def test_pqrsf_manual_draft_works_without_a_secret_key_and_validates_input(self):
+        for secret in (None, 'dev-secret-change-me'):
+            with (
+                self.subTest(secret=secret),
+                patch.dict(self.app.config, SECRET_KEY=secret, BREVO_API_KEY='fake-key',
+                           PQRSF_SENDER_EMAIL='verified@example.test'),
+                patch('services.pqrsf.send_pqrsf_email') as send,
+            ):
+                page = self.guest.get('/pqrsf')
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(b'Preparar correo', page.data)
+                self.assertNotIn(b' disabled', page.data)
+                self.assertNotIn('Set-Cookie', page.headers)
+
+                fields = dict(name='Persona de prueba', category='queja', email='e',
+                              subject='ee', description='ee', consent='yes')
+                invalid = self.guest.post('/pqrsf', data=fields)
+                self.assertEqual(invalid.status_code, 400)
+                for field in ('email', 'subject', 'description'):
+                    self.assertIn(f'pqrsf-{field}-error'.encode(), invalid.data)
+                self.assertIn(b'Preparar correo', invalid.data)
+
+                draft = self.guest.post('/pqrsf', data=fields | {
+                    'email': 'persona@example.test', 'subject': 'Estado del caso',
+                    'description': 'Quiero confirmar el estado de mi solicitud.',
+                })
+                self.assertEqual(draft.status_code, 200)
+                self.assertIn(b'Correo preparado', draft.data)
+                self.assertNotIn(b'Solicitud enviada', draft.data)
+                self.assertNotIn('Set-Cookie', draft.headers)
+                send.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

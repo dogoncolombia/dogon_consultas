@@ -86,6 +86,7 @@ Sin credenciales de Brevo, **Preparar correo** deja listo el destinatario, el
 asunto y el mensaje para enviarlos a **dogonpqrsf@gmail.com** desde el correo
 de la persona. El soporte se adjunta en su aplicación de correo. El formulario
 muestra **Correo preparado** hasta que la persona envía el mensaje por su cuenta.
+La preparación manual también está disponible si falta configurar `SECRET_KEY`.
 
 ### Envío automático con Brevo
 

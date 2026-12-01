@@ -3,7 +3,10 @@
 {% macro feedback(field) %}
   {% if errors.get(field) %}<p id="pqrsf-{{ field }}-error" class="pqrsf-field-error">{{ errors[field] }}</p>{% endif %}
 {% endmacro %}
-{% macro invalid(field) %}{% if errors.get(field) %}aria-invalid="true" aria-describedby="pqrsf-{{ field }}-error"{% endif %}{% endmacro %}
+{% macro invalid(field, hint='') -%}
+  {% if errors.get(field) %}aria-invalid="true"{% endif %}
+  {% if hint or errors.get(field) %}aria-describedby="{{ hint }}{% if errors.get(field) %}{{ ' ' if hint else '' }}pqrsf-{{ field }}-error{% endif %}"{% endif %}
+{%- endmacro %}
 {% block content %}
 <div class="pqrsf-page">
   {% if receipt %}
@@ -93,7 +96,7 @@
         </div>
         <div>
           <label for="pqrsf-email" class="form-label">Correo electrónico</label>
-          <input id="pqrsf-email" name="email" class="form-control" type="email" maxlength="254" autocomplete="email" value="{{ fields.get('email', '') }}" required {{ invalid('email') }}>
+          <input id="pqrsf-email" name="email" class="form-control" type="email" maxlength="254" autocomplete="email" value="{{ fields.get('email', '') }}" placeholder="nombre@ejemplo.com" required {{ invalid('email') }}>
           {{ feedback('email') }}
         </div>
         <div>
@@ -109,13 +112,14 @@
       <div class="pqrsf-fields">
         <div class="pqrsf-wide">
           <label for="pqrsf-subject" class="form-label">Asunto</label>
-          <input id="pqrsf-subject" name="subject" class="form-control" type="text" minlength="3" maxlength="120" value="{{ fields.get('subject', '') }}" required {{ invalid('subject') }}>
+          <input id="pqrsf-subject" name="subject" class="form-control" type="text" minlength="3" maxlength="120" value="{{ fields.get('subject', '') }}" required {{ invalid('subject', 'pqrsf-subject-help') }}>
+          <p id="pqrsf-subject-help" class="pqrsf-help">Escribe al menos 3 caracteres.</p>
           {{ feedback('subject') }}
         </div>
         <div class="pqrsf-wide">
           <label for="pqrsf-description" class="form-label">Descripción</label>
           <textarea id="pqrsf-description" name="description" class="form-control" rows="5" minlength="10" maxlength="4000" required aria-describedby="pqrsf-description-help{% if errors.get('description') %} pqrsf-description-error{% endif %}"{% if errors.get('description') %} aria-invalid="true"{% endif %}>{{ fields.get('description', '') }}</textarea>
-          <p id="pqrsf-description-help" class="pqrsf-help">Incluye los detalles que nos ayuden a entender tu caso.</p>
+          <p id="pqrsf-description-help" class="pqrsf-help">Describe tu caso en al menos 10 caracteres.</p>
           {{ feedback('description') }}
         </div>
         {% if email_configured and not manual_delivery %}
@@ -138,7 +142,7 @@
         {{ feedback('consent') }}
       </div>
       <div class="d-grid gap-2">
-        <button class="btn btn-primary" type="submit"{% if not token %} disabled{% endif %}
+        <button class="btn btn-primary" type="submit"
                 {% if manual_delivery %}name="delivery" value="manual"{% endif %}>
           <i class="bi bi-send" aria-hidden="true"></i> {{ 'Enviar solicitud' if email_configured and not manual_delivery else 'Preparar correo' }}
         </button>
