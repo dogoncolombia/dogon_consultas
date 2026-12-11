@@ -139,6 +139,7 @@
       <div class="form-check">
         <input id="pqrsf-consent" name="consent" class="form-check-input" type="checkbox" value="yes" required {{ invalid('consent') }}{% if consent %} checked{% endif %}>
         <label for="pqrsf-consent" class="form-check-label">Autorizo a Dogon a usar los datos y el adjunto que envío para atender esta solicitud y contactarme.</label>
+        <p class="pqrsf-help mb-0"><a href="{{ url_for('privacy_policy') }}" target="_blank" rel="noopener">Política de tratamiento de datos<span class="visually-hidden"> (se abre en otra pestaña)</span></a></p>
         {{ feedback('consent') }}
       </div>
       <div class="d-grid gap-2">

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'auth/_password_field.html' import password_field %}
 {% block title %} | Login{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
@@ -12,8 +13,7 @@
           <input type="email" name="email" class="form-control form-control-lg" required>
         </div>
         <div class="col-12">
-          <label class="form-label">Contraseña</label>
-          <input type="password" name="password" class="form-control form-control-lg" required>
+          {{ password_field('login-password', 'password', 'Contraseña', 'current-password') }}
         </div>
         <div class="col-12 d-grid">
           <button class="btn btn-primary btn-lg">Ingresar</button>

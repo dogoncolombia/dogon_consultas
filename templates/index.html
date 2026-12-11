@@ -188,13 +188,17 @@
     border:1px solid rgba(148,163,184,.12);
   }
 
-  .public-map-header,
-  .public-map-actions{
+  .public-map-card{
+    padding:clamp(16px, 2.6vw, 26px);
+  }
+
+  .public-map-header{
     display:flex;
     align-items:center;
     justify-content:space-between;
     flex-wrap:wrap;
     gap:12px;
+    margin-bottom:16px;
   }
 
   .public-map-total{
@@ -212,42 +216,86 @@
     line-height:1;
   }
 
-  .public-map-card .map-panel,
-  .public-map-card #map{
-    min-height:0;
-    height:clamp(360px, 60svh, 560px);
-    background:#edf3fa;
+  .public-map-layout{
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(250px, 30%);
+    align-items:center;
+    gap:clamp(16px, 3vw, 34px);
   }
 
-  .public-map-status{
-    position:absolute;
-    inset:0;
-    z-index:400;
+  .public-map-figure{
     display:grid;
     place-items:center;
     margin:0;
     padding:18px;
-    color:var(--slate-500);
-    text-align:center;
-    pointer-events:none;
-  }
-
-  .public-map-status[hidden]{
-    display:none;
-  }
-
-  .map-lock-icon{
-    width:56px;
-    height:56px;
+    border:1px solid #dce7f4;
     border-radius:18px;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
+    background:
+      linear-gradient(#d0dced55 1px, transparent 1px) center / 32px 32px,
+      linear-gradient(90deg, #d0dced55 1px, transparent 1px) center / 32px 32px,
+      radial-gradient(ellipse at center, #e4efff, #f5f8fd 76%);
+  }
+
+  .public-map-figure img{
+    display:block;
+    width:100%;
+    height:clamp(230px, 44svh, 380px);
+    object-fit:contain;
+    filter:drop-shadow(0 10px 16px #375f9526);
+  }
+
+  .public-map-access{
+    padding:clamp(18px, 3vw, 28px);
+    border:1px solid #dce7f4;
+    border-radius:18px;
+    background:linear-gradient(150deg, #f2f7ff, #fff 70%);
+    box-shadow:0 12px 30px rgba(27, 53, 94, .09);
+  }
+
+  .public-map-access-icon{
+    position:relative;
+    display:block;
+    width:42px;
+    height:42px;
     margin-bottom:14px;
+    border-radius:12px;
+    color:#2859ce;
+    background:#e2ecff;
+  }
+
+  .public-map-access-icon::before,
+  .public-map-access-icon::after{
+    content:"";
+    position:absolute;
+  }
+
+  .public-map-access-icon::before{
+    inset:10px 15px auto;
+    height:12px;
+    border:2px solid currentColor;
+    border-radius:7px 7px 0 0;
+    box-sizing:border-box;
+  }
+
+  .public-map-access-icon::after{
+    inset:18px 12px 10px;
+    border-radius:3px;
+    background:currentColor;
+  }
+
+  .public-map-access .btn-primary{
     color:#fff;
-    background:linear-gradient(135deg, #0f172a 0%, #2563eb 100%);
-    box-shadow:0 12px 26px rgba(37,99,235,.26);
-    font-size:24px;
+    background:#2859ce;
+    text-decoration:none;
+  }
+
+  .public-map-access .btn-primary:hover{
+    background:#204ab5;
+  }
+
+  @media (max-width: 767px){
+    .public-map-layout{grid-template-columns:minmax(0, 1fr);}
+    .public-map-figure img{height:clamp(190px, 34svh, 270px);}
   }
 
   #map{
@@ -610,246 +658,54 @@
     box-shadow:0 10px 22px rgba(239,68,68,.22);
   }
 
-  .tutorial-modal .modal-content{
-    border:0;
-    border-radius:28px;
-    overflow:hidden;
-    box-shadow:0 30px 80px rgba(15,23,42,.28);
-    background:#fff;
-  }
-
-  .tutorial-side{
-    position:relative;
-    min-height:100%;
-    padding:32px 28px;
-    background:
-      radial-gradient(circle at top left, rgba(59,130,246,.32), transparent 35%),
-      radial-gradient(circle at bottom right, rgba(245,158,11,.26), transparent 30%),
-      linear-gradient(160deg, #0f172a 0%, #111827 45%, #1d4ed8 100%);
-    color:#fff;
-  }
-
-  .tutorial-badge{
-    display:inline-flex;
-    align-items:center;
-    gap:8px;
-    padding:8px 14px;
-    border-radius:999px;
-    background:rgba(255,255,255,.14);
-    border:1px solid rgba(255,255,255,.18);
-    font-size:12px;
-    font-weight:700;
-    letter-spacing:.03em;
-    margin-bottom:18px;
-    backdrop-filter: blur(10px);
-  }
-
-  .tutorial-brand{
-    font-size:34px;
-    font-weight:900;
-    letter-spacing:-.03em;
-    margin-bottom:10px;
-  }
-
-  .tutorial-side p{
-    color:rgba(255,255,255,.78);
-    margin-bottom:24px;
-  }
-
-  .tutorial-main{
-    padding:34px 34px 28px;
-    background:
-      radial-gradient(circle at top right, rgba(59,130,246,.07), transparent 22%),
-      linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-    min-height:100%;
-    display:flex;
-    flex-direction:column;
-  }
-
-  .tutorial-top{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:14px;
-    margin-bottom:20px;
-    flex-wrap:wrap;
-  }
-
-  .tutorial-steps-indicator{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    flex-wrap:wrap;
-  }
-
-  .tutorial-dot{
-    width:36px;
-    height:36px;
-    border-radius:999px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    font-size:13px;
-    font-weight:800;
-    color:var(--slate-500);
-    background:var(--slate-200);
-    transition:.25s ease;
-  }
-
-  .tutorial-dot.active{
-    background:linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
-    color:#fff;
-    box-shadow:0 10px 18px rgba(249,115,22,.25);
-    transform:scale(1.05);
-  }
-
-  .tutorial-dot.done{
-    background:#dbeafe;
-    color:#2563eb;
-  }
-
-  .tutorial-progress{
-    width:100%;
-    height:10px;
-    border-radius:999px;
-    background:var(--slate-200);
-    overflow:hidden;
-    margin-bottom:28px;
-  }
-
-  .tutorial-progress-bar{
-    height:100%;
-    width:0%;
-    border-radius:999px;
-    background:linear-gradient(90deg, #f59e0b 0%, #2563eb 100%);
-    transition:width .35s ease;
-  }
-
-  .tutorial-step{
-    animation:tutorialFade .28s ease;
-  }
-
-  @keyframes tutorialFade{
-    from{ opacity:0; transform:translateY(10px); }
-    to{ opacity:1; transform:translateY(0); }
-  }
-
-  .tutorial-kicker{
-    display:inline-flex;
-    align-items:center;
-    gap:8px;
-    border-radius:999px;
-    background:#eff6ff;
-    color:#2563eb;
-    font-size:12px;
-    font-weight:800;
-    padding:8px 14px;
-    margin-bottom:18px;
-  }
-
-  .tutorial-title{
-    font-size:2rem;
-    line-height:1.1;
-    font-weight:900;
-    color:var(--slate-900);
-    margin-bottom:14px;
-  }
-
-  .tutorial-text{
-    font-size:1rem;
-    color:var(--slate-700);
-    margin-bottom:24px;
-  }
-
-  .tutorial-highlight{
-    border-radius:22px;
-    background:#fff;
-    border:1px solid rgba(148,163,184,.18);
-    box-shadow:0 14px 30px rgba(15,23,42,.06);
-    padding:20px;
-  }
-
-  .tutorial-highlight ul{
-    padding-left:18px;
-    margin-bottom:0;
-  }
-
-  .tutorial-highlight li{
-    color:var(--slate-700);
-    margin-bottom:10px;
-  }
-
-  .tutorial-highlight li:last-child{
-    margin-bottom:0;
-  }
-
-  .tutorial-actions{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    margin-top:auto;
-    padding-top:26px;
-  }
-
-  .tutorial-btn{
-    border-radius:14px;
-    font-weight:800;
-    padding:12px 18px;
-    border:0;
-    transition:.2s ease;
-  }
-
-  .tutorial-btn-secondary{
-    background:var(--slate-200);
-    color:var(--slate-900);
-  }
-
-  .tutorial-btn-primary{
-    background:linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
-    color:#fff;
-    box-shadow:0 14px 28px rgba(249,115,22,.22);
-  }
-
-  .tutorial-btn-success{
-    background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-    color:#fff;
-    box-shadow:0 14px 28px rgba(37,99,235,.22);
-  }
-
-  .tutorial-check{
-    background:#f8fafc;
-    border:1px solid var(--slate-200);
-    border-radius:16px;
-    padding:14px 16px;
-    margin-top:18px;
-  }
-
-  .tutorial-check label{
-    color:var(--slate-700);
-    font-weight:600;
-  }
-
   .whatsapp-floating-wrapper{
     position:fixed;
     right:24px;
     bottom:24px;
     z-index:99999;
     display:flex;
+    flex-direction:column-reverse;
     align-items:flex-end;
-    gap:14px;
-    font-family:Arial, Helvetica, sans-serif;
+    gap:10px;
+  }
+
+  .whatsapp-floating-typing{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    padding:12px 14px;
+    border:1px solid #dce6f8;
+    border-radius:999px;
+    background:#fff;
+    box-shadow:0 5px 18px #172f6026;
+    animation:whatsappCardIn .25s ease both;
+  }
+
+  .whatsapp-floating-typing span{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:#2859ce;
+    animation:whatsappTyping .75s ease-in-out infinite;
+  }
+
+  .whatsapp-floating-typing span:nth-child(2){animation-delay:.12s;}
+  .whatsapp-floating-typing span:nth-child(3){animation-delay:.24s;}
+
+  @keyframes whatsappTyping{
+    0%, 70%, 100%{opacity:.4;transform:translateY(0);}
+    35%{opacity:1;transform:translateY(-4px);}
   }
 
   .whatsapp-floating-card{
-    width:310px;
-    max-width:calc(100vw - 110px);
-    background:rgba(255,255,255,.96);
-    border:1px solid rgba(148,163,184,.22);
-    border-radius:22px;
-    box-shadow:0 22px 55px rgba(15,23,42,.22);
-    padding:16px 16px 15px;
-    backdrop-filter:blur(14px);
+    width:284px;
+    max-width:calc(100vw - 40px);
+    box-sizing:border-box;
+    background:linear-gradient(155deg, #f3f7ff, #fff 64%);
+    border:1px solid #dce6f8;
+    border-radius:17px;
+    box-shadow:0 14px 34px #172f6033;
+    padding:14px;
     transform:translateY(0);
     animation:whatsappCardIn .55s ease both;
   }
@@ -857,7 +713,7 @@
   @keyframes whatsappCardIn{
     from{
       opacity:0;
-      transform:translateY(18px) scale(.96);
+      transform:translateY(8px) scale(.98);
     }
     to{
       opacity:1;
@@ -867,135 +723,198 @@
 
   .whatsapp-floating-top{
     display:flex;
-    align-items:flex-start;
+    align-items:center;
     justify-content:space-between;
     gap:10px;
-    margin-bottom:10px;
+    margin-bottom:8px;
   }
 
   .whatsapp-floating-title{
     display:flex;
     align-items:center;
-    gap:9px;
-    color:#0f172a;
-    font-size:15px;
-    font-weight:900;
+    gap:8px;
+    color:#1d3b81;
+    font-size:13px;
+    font-weight:750;
     line-height:1.2;
   }
 
-  .whatsapp-floating-title span{
-    width:34px;
-    height:34px;
-    min-width:34px;
-    border-radius:12px;
-    background:linear-gradient(135deg, #25d366 0%, #128c7e 100%);
-    color:#fff;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    box-shadow:0 10px 18px rgba(18,140,126,.22);
-  }
-
   .whatsapp-floating-close{
-    width:28px;
-    height:28px;
+    width:36px;
+    height:36px;
+    flex:0 0 36px;
     border:0;
     border-radius:999px;
-    background:#f1f5f9;
-    color:#64748b;
+    background:#e7efff;
+    color:#344e80;
     font-weight:900;
     display:inline-flex;
     align-items:center;
     justify-content:center;
+    cursor:pointer;
     transition:.2s ease;
   }
 
-  .whatsapp-floating-text{
-    color:#64748b;
-    font-size:13px;
-    line-height:1.45;
-    margin-bottom:13px;
+  .whatsapp-floating-greeting{
+    margin:0 0 12px;
+    color:#17253d;
+    font-size:14px;
+    font-weight:700;
   }
 
   .whatsapp-floating-action{
     border:0;
     text-decoration:none;
-    border-radius:14px;
-    padding:11px 14px;
-    background:linear-gradient(135deg, #25d366 0%, #128c7e 100%);
+    border-radius:10px;
+    padding:10px 14px;
+    background:#2859ce;
     color:#fff !important;
     font-size:13px;
-    font-weight:900;
+    font-weight:700;
     display:inline-flex;
     align-items:center;
     justify-content:center;
     gap:8px;
-    box-shadow:0 14px 26px rgba(18,140,126,.24);
+    min-height:44px;
     transition:.2s ease;
     width:100%;
+    box-sizing:border-box;
+  }
+
+  .whatsapp-floating-action:hover{background:#204ab5;}
+
+  .whatsapp-floating-send{
+    width:16px;
+    height:16px;
+    background:currentColor;
+    clip-path:polygon(0 2%, 100% 50%, 0 98%, 22% 57%, 67% 50%, 22% 43%);
   }
 
   .whatsapp-floating-button{
-    position:relative;
-    width:64px;
-    height:64px;
-    min-width:64px;
-    border-radius:22px;
-    border:0;
-    background:linear-gradient(135deg, #25d366 0%, #128c7e 100%);
-    color:#fff;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    box-shadow:0 22px 42px rgba(18,140,126,.34);
-    cursor:pointer;
-    transition:.2s ease;
-  }
-
-  .whatsapp-floating-button i{
-    font-size:31px;
-    position:relative;
-    z-index:2;
-  }
-
-  .whatsapp-floating-pulse{
-    position:absolute;
-    inset:-8px;
-    border-radius:28px;
-    background:rgba(37,211,102,.26);
-    animation:whatsappPulse 1.8s ease-out infinite;
-  }
-
-  @keyframes whatsappPulse{
-    0%{
-      transform:scale(.86);
-      opacity:.85;
-    }
-    100%{
-      transform:scale(1.28);
-      opacity:0;
-    }
-  }
-
-  .whatsapp-floating-badge{
-    position:absolute;
-    top:-6px;
-    right:-6px;
-    width:22px;
-    height:22px;
+    min-height:50px;
+    padding:4px 5px 4px 15px;
     border-radius:999px;
-    background:#ef4444;
+    border:1px solid #345ac8;
+    background:linear-gradient(115deg, #2859ce, #2341a5);
     color:#fff;
-    font-size:12px;
-    font-weight:900;
     display:flex;
     align-items:center;
-    justify-content:center;
-    border:2px solid #fff;
-    z-index:3;
+    gap:9px;
+    box-shadow:0 8px 24px #2341a542;
+    cursor:pointer;
+    font:inherit;
+    font-size:14px;
+    font-weight:700;
+    transition:background .2s ease, box-shadow .2s ease;
   }
 
-  .whatsapp-floating-wrapper.is-minimized .whatsapp-floating-card{
+  .whatsapp-floating-button:hover{
+    background:#2149b1;
+    box-shadow:0 10px 26px #2341a554;
+  }
+
+  .whatsapp-floating-chat-icon{
+    position:relative;
+    width:38px;
+    height:38px;
+    flex:0 0 38px;
+    border-radius:50%;
+    background:#ffffff2b;
+  }
+
+  .whatsapp-floating-chat-icon::before{
+    content:"";
+    position:absolute;
+    inset:10px 9px 11px;
+    border-radius:8px;
+    background:
+      radial-gradient(circle at 28% 50%, #2859ce 1px, transparent 1.4px),
+      radial-gradient(circle at 50% 50%, #2859ce 1px, transparent 1.4px),
+      radial-gradient(circle at 72% 50%, #2859ce 1px, transparent 1.4px),
+      #fff;
+  }
+
+  .whatsapp-floating-chat-icon::after{
+    content:"";
+    position:absolute;
+    left:11px;
+    bottom:8px;
+    width:6px;
+    height:6px;
+    background:#fff;
+    clip-path:polygon(18% 0, 100% 0, 0 100%);
+  }
+
+  .whatsapp-floating-presence{
+    position:absolute;
+    top:0;
+    right:0;
+    width:8px;
+    height:8px;
+    border:2px solid #2341a5;
+    border-radius:50%;
+    background:#80ecc0;
+    box-sizing:content-box;
+  }
+
+  .whatsapp-floating-avatars{display:flex;}
+
+  .whatsapp-floating-avatar{
+    --avatar-background:#cfdefb;
+    --avatar-skin:#f1b990;
+    --avatar-hair:#472f32;
+    --avatar-shirt:#4e71c3;
+    position:relative;
+    width:32px;
+    height:32px;
+    box-sizing:border-box;
+    overflow:hidden;
+    border:2px solid #fff;
+    border-radius:50%;
+    background:var(--avatar-background);
+  }
+
+  .whatsapp-floating-avatar + .whatsapp-floating-avatar{margin-left:-7px;}
+
+  .whatsapp-floating-avatar:nth-child(2){
+    --avatar-background:#c5eadf;
+    --avatar-skin:#a86543;
+    --avatar-hair:#281e2b;
+    --avatar-shirt:#206b64;
+  }
+
+  .whatsapp-floating-avatar:nth-child(3){
+    --avatar-background:#e3dbfa;
+    --avatar-skin:#efb18a;
+    --avatar-hair:#523346;
+    --avatar-shirt:#8055a9;
+  }
+
+  .whatsapp-floating-avatar::before{
+    content:"";
+    position:absolute;
+    top:5px;
+    left:8px;
+    width:12px;
+    height:14px;
+    border-radius:48% 48% 46% 46%;
+    background:
+      radial-gradient(circle at 34% 56%, #382c2d .5px, transparent 1px),
+      radial-gradient(circle at 66% 56%, #382c2d .5px, transparent 1px),
+      linear-gradient(var(--avatar-hair) 0 27%, var(--avatar-skin) 27%);
+    box-shadow:0 -2px 0 var(--avatar-hair);
+  }
+
+  .whatsapp-floating-avatar::after{
+    content:"";
+    position:absolute;
+    inset:auto 4px -4px;
+    height:12px;
+    border-radius:60% 60% 0 0;
+    background:var(--avatar-shirt);
+  }
+
+  .whatsapp-floating-wrapper > [hidden]{
     display:none;
   }
 
@@ -1018,17 +937,8 @@
       height:500px;
     }
 
-    .tutorial-main{
-      padding:24px 20px 22px;
-    }
-
-    .tutorial-title{
-      font-size:1.6rem;
-    }
-
-    .tutorial-actions{
-      flex-direction:column-reverse;
-      align-items:stretch;
+    .site-footer .site-footer-copyright{
+      padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px));
     }
   }
 
@@ -1040,29 +950,7 @@
     }
 
     .whatsapp-floating-card{
-      width:260px;
-      max-width:calc(100vw - 95px);
-      padding:14px;
-      border-radius:20px;
-    }
-
-    .whatsapp-floating-title{
-      font-size:13px;
-    }
-
-    .whatsapp-floating-text{
-      font-size:12px;
-    }
-
-    .whatsapp-floating-button{
-      width:58px;
-      height:58px;
-      min-width:58px;
-      border-radius:20px;
-    }
-
-    .whatsapp-floating-button i{
-      font-size:28px;
+      width:246px;
     }
   }
 </style>
@@ -1194,52 +1082,30 @@
     </div>
   </section>
   {% else %}
-  <section class="dashboard-card public-map-card p-3 p-md-4 mb-4" aria-labelledby="publicMapTitle">
-    <header class="public-map-header mb-3">
-      <div>
-        <h2 class="section-title mb-2" id="publicMapTitle">Mapa de reportes en Colombia</h2>
-        <p class="public-map-total">
-          {% if public_report_count is not none %}
-          <strong>{{ "{:,}".format(public_report_count).replace(",", ".") }}</strong>
-          {{ 'caso activo en Colombia' if public_report_count == 1 else 'casos activos en Colombia' }}
-          {% else %}
-          Total de casos no disponible
-          {% endif %}
-        </p>
-      </div>
-      <button type="button" class="btn btn-outline-primary btn-sm" id="resetMapBtn">
-        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reiniciar vista
-      </button>
+  <section class="dashboard-card public-map-card mb-4" aria-labelledby="publicMapTitle">
+    <header class="public-map-header">
+      <h2 class="section-title mb-0" id="publicMapTitle">Mapa de reportes en Colombia</h2>
+      <p class="public-map-total">
+        {% if public_report_count is not none %}
+        <strong>{{ "{:,}".format(public_report_count).replace(",", ".") }}</strong>
+        {{ 'caso activo en Colombia' if public_report_count == 1 else 'casos activos en Colombia' }}
+        {% else %}
+        Total de casos no disponible
+        {% endif %}
+      </p>
     </header>
-    <div class="map-panel">
-      <div id="map" aria-label="Mapa de Colombia por departamentos"></div>
-      <p class="public-map-status" id="publicMapStatus" role="status">Cargando mapa de Colombia…</p>
-    </div>
-    <div class="public-map-actions mt-3">
-      <p class="section-subtitle mb-0">Selecciona un departamento para consultar el detalle.</p>
-      <a href="{{ url_for('login') }}" class="btn btn-primary" id="publicMapDetailsBtn">
-        <i class="bi bi-lock" aria-hidden="true"></i> Ver detalle
-      </a>
+    <div class="public-map-layout">
+      <figure class="public-map-figure">
+        <img src="{{ url_for('static', filename='img/colombia-contorno.png') }}" alt="Contorno simplificado de Colombia">
+      </figure>
+      <aside class="public-map-access" aria-labelledby="publicMapAccessTitle">
+        <span class="public-map-access-icon" aria-hidden="true"></span>
+        <h3 class="h5 fw-bold mb-2" id="publicMapAccessTitle">Consulta el detalle</h3>
+        <p class="section-subtitle mb-3">Inicia sesión para ver la información por departamento.</p>
+        <a href="{{ url_for('login') }}" class="btn btn-primary" id="publicMapDetailsBtn">Iniciar sesión</a>
+      </aside>
     </div>
   </section>
-
-  <div class="modal fade" id="mapLoginRequiredModal" tabindex="-1" aria-hidden="true" aria-labelledby="mapLoginRequiredTitle" aria-describedby="mapLoginRequiredText">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 rounded-4">
-        <div class="modal-body p-4 text-center">
-          <div class="map-lock-icon"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i></div>
-          <h2 class="h5 fw-bold mb-2" id="mapLoginRequiredTitle">Accede al detalle de los reportes</h2>
-          <p class="fw-semibold mb-2" id="mapLoginRequiredDepartment" hidden></p>
-          <p class="text-muted mb-4" id="mapLoginRequiredText">Regístrate o inicia sesión para consultar las ciudades y los detalles de los reportes.</p>
-          <div class="d-flex gap-2 justify-content-center flex-wrap">
-            <a href="{{ url_for('register') }}" class="btn btn-primary px-4">Registrarse</a>
-            <a href="{{ url_for('login') }}" class="btn btn-outline-primary px-4">Iniciar sesión</a>
-            <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cerrar</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
   {% endif %}
 </div>
 
@@ -1253,19 +1119,30 @@
   </div>
   <a class="btn btn-primary px-4" href="{{ url_for('pqrsf.form') }}">Enviar una PQRSF</a>
 </section>
-<footer class="home-secondary-links" aria-label="Enlaces secundarios">
-  <a href="{{ url_for('free_reports.request_form') }}">Consultar gratis</a>
-</footer>
-
 <!-- BOTÓN FLOTANTE DE WHATSAPP -->
+{% set whatsapp_message = "Hola, necesito ayuda con Dogon. Quiero comunicarme con ustedes para resolver una duda, recargar saldo o recibir soporte." %}
 <div class="whatsapp-floating-wrapper" id="whatsappFloatingWrapper">
-  <div class="whatsapp-floating-card" id="whatsappFloatingCard">
+  <button type="button" class="whatsapp-floating-button" id="whatsappFloatingButton"
+          aria-controls="whatsappFloatingCard" aria-expanded="false"
+          aria-label="Chat de WhatsApp" aria-describedby="whatsappFloatingStatus">
+    Chat
+    <span class="whatsapp-floating-chat-icon" aria-hidden="true"><span class="whatsapp-floating-presence"></span></span>
+    <span id="whatsappFloatingStatus" hidden>Estamos en línea</span>
+  </button>
+
+  <div class="whatsapp-floating-typing" id="whatsappFloatingTyping" aria-hidden="true" hidden>
+    <span></span><span></span><span></span>
+  </div>
+
+  <div class="whatsapp-floating-card" id="whatsappFloatingCard" role="group" aria-labelledby="whatsappFloatingPanelTitle" hidden>
     <div class="whatsapp-floating-top">
       <div class="whatsapp-floating-title">
-        <span>
-          <i class="bi bi-whatsapp"></i>
+        <span class="whatsapp-floating-avatars" aria-hidden="true">
+          <span class="whatsapp-floating-avatar"></span>
+          <span class="whatsapp-floating-avatar"></span>
+          <span class="whatsapp-floating-avatar"></span>
         </span>
-        Comunícate con nosotros
+        <span id="whatsappFloatingPanelTitle">Dogon</span>
       </div>
 
       <button type="button" class="whatsapp-floating-close" id="whatsappFloatingClose" aria-label="Cerrar mensaje de WhatsApp">
@@ -1273,297 +1150,99 @@
       </button>
     </div>
 
-    <div class="whatsapp-floating-text">
-      Escríbenos para cualquier duda, soporte, recargar saldo o recibir ayuda con tu cuenta.
-    </div>
+    <p class="whatsapp-floating-greeting">¡Hola! ¿En qué podemos ayudarte?</p>
 
     <div class="whatsapp-floating-actions">
-      <a href="#" class="whatsapp-floating-action" id="whatsappFloatingLink" target="_blank" rel="noopener noreferrer">
-        <i class="bi bi-whatsapp"></i>
-        Escribir por WhatsApp
+      <a href="https://wa.me/573011541975?text={{ whatsapp_message|urlencode }}" class="whatsapp-floating-action" id="whatsappFloatingLink"
+         target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
+        <span class="whatsapp-floating-send" aria-hidden="true"></span>
+        Escríbenos
       </a>
     </div>
   </div>
-
-  <button type="button" class="whatsapp-floating-button" id="whatsappFloatingButton" aria-label="Abrir WhatsApp">
-    <span class="whatsapp-floating-pulse"></span>
-    <span class="whatsapp-floating-badge">1</span>
-    <i class="bi bi-whatsapp"></i>
-  </button>
-</div>
-
-{% if current_user %}
-<div class="modal fade tutorial-modal" id="dogonTutorialModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
-    <div class="modal-content">
-      <div class="row g-0 h-100">
-        <div class="col-lg-5">
-          <div class="tutorial-side h-100">
-            <div class="tutorial-badge">
-              <i class="bi bi-shield-lock-fill"></i>
-              Bienvenido a la red Dogon
-            </div>
-
-          </div>
-        </div>
-
-        <div class="col-lg-7">
-          <div class="tutorial-main">
-            <div class="tutorial-scroll">
-            <div class="tutorial-top">
-              <div class="tutorial-steps-indicator">
-                <div class="tutorial-dot active" data-dot="0">1</div>
-                <div class="tutorial-dot" data-dot="1">2</div>
-                <div class="tutorial-dot" data-dot="2">3</div>
-              </div>
-              <span class="text-muted fw-semibold" id="tutorialStepText">Paso 1 de 3</span>
-            </div>
-
-            <div class="tutorial-progress">
-              <div class="tutorial-progress-bar" id="tutorialProgressBar"></div>
-            </div>
-
-            <div class="tutorial-step" data-step="0">
-              <div class="tutorial-kicker">
-                <i class="bi bi-question-circle-fill"></i>
-                Introducción
-              </div>
-
-              <h2 class="tutorial-title">¿Qué es Dogon?</h2>
-
-              <p class="tutorial-text">
-                Es una red de protección para los envíos contra entrega. Aquí los vendedores se apoyan mutuamente para identificar clientes incumplidos y reducir pérdidas.
-              </p>
-            </div>
-
-            <div class="tutorial-step d-none" data-step="1">
-              <div class="tutorial-kicker">
-                <i class="bi bi-shield-check"></i>
-                Utilidad
-              </div>
-
-              <h2 class="tutorial-title">¿Para qué sirve?</h2>
-
-              <p class="tutorial-text">
-                Dogon te sirve como central de riesgos, ayuda a verificar el cliente antes de enviar. Así puede tomar decisiones con mayor criterio y además reportar los clientes incumplidos.
-              </p>
-            </div>
-
-            <div class="tutorial-step d-none" data-step="2">
-              <div class="tutorial-kicker">
-                <i class="bi bi-diagram-3-fill"></i>
-                Funcionamiento
-              </div>
-
-              <h2 class="tutorial-title">¿Cómo funciona?</h2>
-
-              <p class="tutorial-text">
-                El mapa muestra la cantidad de reportes por ciudad, con una vista clara, limpia y fácil de interpretar.
-              </p>
-
-              <div class="tutorial-highlight">
-                <ul>
-                  <li>Consulta tu cliente antes de enviar.</li>
-                  <li>Si no aparece, operas con más tranquilidad.</li>
-                  <li>Si aparece reportado, puedes ajustar tu decisión comercial.</li>
-                  <li>Si envias y te incumple, lo reportas y asi evitaras que otro vendedor pierda dinero.</li>
-                </ul>
-              </div>
-
-              <div class="tutorial-check">
-                <div class="form-check mb-0">
-                  <input class="form-check-input" type="checkbox" id="tutorialAcceptCheck">
-                  <label class="form-check-label" for="tutorialAcceptCheck">
-                    He leído toda la información y deseo ingresar a la plataforma.
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            </div>
-            <div class="tutorial-actions">
-              <button type="button" class="tutorial-btn tutorial-btn-secondary d-none" id="tutorialPrevBtn">
-                <i class="bi bi-arrow-left me-1"></i> Atrás
-              </button>
-
-              <div class="right-actions ms-auto d-flex gap-2">
-                <button type="button" class="tutorial-btn tutorial-btn-primary" id="tutorialNextBtn">
-                  Siguiente <i class="bi bi-arrow-right ms-1"></i>
-                </button>
-
-                <button type="button" class="tutorial-btn tutorial-btn-success d-none" id="tutorialFinishBtn" disabled>
-                  Ingresar a Dogon <i class="bi bi-check2-circle ms-1"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    const tutorialStorageKey = "dogon_tutorial_aceptado_v1";
-
-    const tutorialModalEl = document.getElementById("dogonTutorialModal");
-    if (!tutorialModalEl || typeof bootstrap === "undefined") return;
-
-    // Si ya aceptó el tutorial, no se vuelve a mostrar
-    if (localStorage.getItem(tutorialStorageKey) === "1") {
-      return;
-    }
-
-    const steps = Array.from(tutorialModalEl.querySelectorAll(".tutorial-step"));
-    const dots = Array.from(tutorialModalEl.querySelectorAll(".tutorial-dot"));
-    const stepText = document.getElementById("tutorialStepText");
-    const progressBar = document.getElementById("tutorialProgressBar");
-    const prevBtn = document.getElementById("tutorialPrevBtn");
-    const nextBtn = document.getElementById("tutorialNextBtn");
-    const finishBtn = document.getElementById("tutorialFinishBtn");
-    const acceptCheck = document.getElementById("tutorialAcceptCheck");
-
-    let currentStep = 0;
-
-    const tutorialModal = new bootstrap.Modal(tutorialModalEl, {
-      backdrop: "static",
-      keyboard: false
-    });
-
-    function renderTutorialStep() {
-      const scrollArea = tutorialModalEl.querySelector(".tutorial-scroll");
-      if (scrollArea) scrollArea.scrollTop = 0;
-      steps.forEach((step, index) => {
-        step.classList.toggle("d-none", index !== currentStep);
-      });
-
-      dots.forEach((dot, index) => {
-        dot.classList.remove("active", "done");
-
-        if (index === currentStep) {
-          dot.classList.add("active");
-        } else if (index < currentStep) {
-          dot.classList.add("done");
-        }
-      });
-
-      const progress = ((currentStep + 1) / steps.length) * 100;
-      progressBar.style.width = progress + "%";
-      stepText.textContent = `Paso ${currentStep + 1} de ${steps.length}`;
-
-      prevBtn.classList.toggle("d-none", currentStep === 0);
-      nextBtn.classList.toggle("d-none", currentStep === steps.length - 1);
-      finishBtn.classList.toggle("d-none", currentStep !== steps.length - 1);
-
-      if (currentStep === steps.length - 1) {
-        finishBtn.disabled = !acceptCheck.checked;
-      } else {
-        finishBtn.disabled = true;
-      }
-    }
-
-    nextBtn.addEventListener("click", function () {
-      if (currentStep < steps.length - 1) {
-        currentStep++;
-        renderTutorialStep();
-      }
-    });
-
-    prevBtn.addEventListener("click", function () {
-      if (currentStep > 0) {
-        currentStep--;
-        renderTutorialStep();
-      }
-    });
-
-    acceptCheck.addEventListener("change", function () {
-      if (currentStep === steps.length - 1) {
-        finishBtn.disabled = !acceptCheck.checked;
-      }
-    });
-
-    finishBtn.addEventListener("click", function () {
-      // Guarda que ya aceptó el tutorial
-      localStorage.setItem(tutorialStorageKey, "1");
-
-      tutorialModal.hide();
-    });
-
-    tutorialModalEl.addEventListener("hidden.bs.modal", function () {
-      document.body.classList.remove("modal-open");
-      document.body.style.overflow = "";
-    });
-
-    renderTutorialStep();
-    tutorialModal.show();
-  });
-</script>
-{% endif %}
-
-<script>
-  document.addEventListener("DOMContentLoaded", function () {
-    const whatsappNumber = "573011541975";
-    const whatsappMessage = "Hola, necesito ayuda con Dogon. Quiero comunicarme con ustedes para resolver una duda, recargar saldo o recibir soporte.";
-    const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`;
-
     const wrapper = document.getElementById("whatsappFloatingWrapper");
+    const card = document.getElementById("whatsappFloatingCard");
+    const typing = document.getElementById("whatsappFloatingTyping");
     const closeBtn = document.getElementById("whatsappFloatingClose");
     const floatBtn = document.getElementById("whatsappFloatingButton");
     const linkBtn = document.getElementById("whatsappFloatingLink");
+    const footer = document.querySelector(".site-footer");
+    const welcomeKey = "dogon_whatsapp_welcome_seen";
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let welcomeTimer;
+    let welcomeSeen = false;
 
-    if (linkBtn) {
-      linkBtn.href = whatsappUrl;
+    try {
+      welcomeSeen = sessionStorage.getItem(welcomeKey) === "1";
+    } catch {
+      // Browsers with disabled storage can still display the chat.
     }
 
-    if (floatBtn) {
-      floatBtn.addEventListener("click", function () {
-        if (wrapper && wrapper.classList.contains("is-minimized")) {
-          wrapper.classList.remove("is-minimized");
+    function stopWelcome() {
+      clearTimeout(welcomeTimer);
+      typing.hidden = true;
+    }
+
+    function setCardOpen(open) {
+      stopWelcome();
+      if (!open && card.contains(document.activeElement)) floatBtn.focus({ preventScroll: true });
+      card.hidden = !open;
+      floatBtn.setAttribute("aria-expanded", String(open));
+      if (open) {
+        try {
+          sessionStorage.setItem(welcomeKey, "1");
+        } catch {
+          // The panel still opens without browser storage.
+        }
+      }
+    }
+
+    if (footer && "IntersectionObserver" in window) {
+      const footerObserver = new IntersectionObserver(([entry]) => {
+        wrapper.classList.toggle("is-over-footer", entry.isIntersecting);
+        if (entry.isIntersecting) setCardOpen(false);
+      });
+      footerObserver.observe(footer);
+    }
+
+    floatBtn.addEventListener("click", () => {
+      if (wrapper.classList.contains("is-over-footer")) {
+        window.open(linkBtn.href, "_blank", "noopener,noreferrer");
+        return;
+      }
+      setCardOpen(card.hidden);
+    });
+
+    closeBtn.addEventListener("click", () => setCardOpen(false));
+    wrapper.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !card.hidden) {
+        event.preventDefault();
+        setCardOpen(false);
+      }
+    });
+    window.addEventListener("pagehide", stopWelcome);
+
+    if (!welcomeSeen) {
+      welcomeTimer = setTimeout(() => {
+        if (wrapper.classList.contains("is-over-footer")) return;
+        if (reducedMotion.matches) {
+          setCardOpen(true);
           return;
         }
-
-        window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-      });
-    }
-
-    if (closeBtn) {
-      closeBtn.addEventListener("click", function () {
-        if (wrapper) {
-          wrapper.classList.add("is-minimized");
-        }
-      });
+        typing.hidden = false;
+        welcomeTimer = setTimeout(() => setCardOpen(true), 1200);
+      }, 650);
     }
   });
 </script>
+{% if current_user %}
 <script>
   (() => {
-  const isPublicMap = {{ (not current_user)|tojson }};
-  const publicDepartmentCounts = {{ public_department_counts|default({})|tojson }};
-  const publicMapStatus = document.getElementById("publicMapStatus");
-  const detailsLink = document.getElementById("publicMapDetailsBtn");
-  const accessModal = document.getElementById("mapLoginRequiredModal");
-
-  function showMapAccessMessage(departmentName, trigger) {
-    const department = document.getElementById("mapLoginRequiredDepartment");
-    department.textContent = departmentName;
-    department.hidden = !departmentName;
-    accessModal.addEventListener("hidden.bs.modal", () => trigger.focus(), { once: true });
-    bootstrap.Modal.getOrCreateInstance(accessModal).show(trigger);
-  }
-
-  if (detailsLink) {
-    detailsLink.addEventListener("click", function (event) {
-      if (typeof bootstrap === "undefined") return;
-      event.preventDefault();
-      showMapAccessMessage("", detailsLink);
-    });
-  }
-
-  if (typeof L === "undefined") {
-    if (publicMapStatus) publicMapStatus.textContent = "El mapa no está disponible en este momento.";
-    return;
-  }
+  if (typeof L === "undefined") return;
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -1600,11 +1279,6 @@
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
-  }
-
-  function publicDepartmentCount(name) {
-    const key = normalizeText(name).replace(/[^a-z0-9]/g, "");
-    return publicDepartmentCounts[key] || 0;
   }
 
   function getRiskText(total) {
@@ -1696,7 +1370,7 @@ const map = L.map("map", {
   zoomControl: true,
   attributionControl: false,
   dragging: true,
-  scrollWheelZoom: !isPublicMap,
+  scrollWheelZoom: true,
   doubleClickZoom: true,
   boxZoom: true,
   keyboard: true,
@@ -1706,7 +1380,7 @@ const map = L.map("map", {
   zoomDelta: 0.25,
 
   // Evita que el mapa quede demasiado alejado
-  minZoom: isPublicMap ? 4 : 5.35,
+  minZoom: 5.35,
   maxZoom: 12,
 
   maxBounds: MAP_MAX_BOUNDS,
@@ -1714,15 +1388,13 @@ const map = L.map("map", {
 });
 
 function ajustarVistaInicialMapa(animado = false) {
-  map.fitBounds(isPublicMap ? COLOMBIA_MAX_BOUNDS : COLOMBIA_INITIAL_BOUNDS, {
-    paddingTopLeft: isPublicMap ? [14, 16] : [20, 60],
-    paddingBottomRight: isPublicMap ? [14, 16] : [20, 20],
+  map.fitBounds(COLOMBIA_INITIAL_BOUNDS, {
+    paddingTopLeft: [20, 60],
+    paddingBottomRight: [20, 20],
     maxZoom: 6.15,
     animate: animado,
     duration: 1.1
   });
-
-  if (isPublicMap) return;
 
   setTimeout(function () {
     if (map.getZoom() < 5.75) {
@@ -1753,7 +1425,7 @@ ajustarVistaInicialMapa(false);
 
   function defaultDepartmentStyle() {
     return {
-      color: isPublicMap ? "#7e9bb7" : "#cbd5e1",
+      color: "#cbd5e1",
       weight: 1.1,
       fillColor: "#eef6ff",
       fillOpacity: 0.78
@@ -1762,9 +1434,9 @@ ajustarVistaInicialMapa(false);
 
   function departmentWithReportsStyle() {
     return {
-      color: isPublicMap ? "#4f76ba" : "#bfdbfe",
+      color: "#bfdbfe",
       weight: 1.4,
-      fillColor: isPublicMap ? "#a9c7f5" : "#dbeafe",
+      fillColor: "#dbeafe",
       fillOpacity: 0.70
     };
   }
@@ -1791,10 +1463,6 @@ ajustarVistaInicialMapa(false);
   }
 
   function departmentHasReports(departmentName) {
-    if (isPublicMap) {
-      return publicDepartmentCount(departmentName) > 0;
-    }
-
     if (!currentPayload || !currentPayload.departamentos) {
       return false;
     }
@@ -1841,25 +1509,18 @@ ajustarVistaInicialMapa(false);
       }
 
       const hasReports = departmentHasReports(departmentName);
-      if (isPublicMap && !hasReports) {
-        return;
-      }
-
       const isSelected = normalizeText(departmentName) === normalizeText(selectedDepartment);
-      const labelText = isPublicMap
-        ? `${departmentName} · ${formatNumber(publicDepartmentCount(departmentName))}`
-        : departmentName;
 
       const labelHtml = `
         <div class="department-name-label ${hasReports ? "has-reports" : ""} ${isSelected ? "is-selected" : ""}">
-          ${escapeHtml(labelText)}
+          ${escapeHtml(departmentName)}
         </div>
       `;
 
       const labelMarker = L.marker(center, {
         pane: "labelsPane",
         interactive: true,
-        title: labelText,
+        title: departmentName,
         icon: L.divIcon({
           className: "",
           html: labelHtml,
@@ -1869,7 +1530,7 @@ ajustarVistaInicialMapa(false);
       }).addTo(departmentLabelsLayer);
 
       labelMarker.on("click", function() {
-        selectDepartment(departmentName, labelMarker.getElement());
+        selectDepartment(departmentName);
       });
     });
   }
@@ -1911,20 +1572,7 @@ ajustarVistaInicialMapa(false);
     ajustarVistaInicialMapa(true);
   }
 
-  function selectDepartment(departmentName, trigger) {
-    if (isPublicMap) {
-      if (typeof bootstrap === "undefined") {
-        window.location.assign(detailsLink.href);
-        return;
-      }
-      const total = publicDepartmentCount(departmentName);
-      const label = {{ (public_report_count is not none)|tojson }}
-        ? `${departmentName} · ${formatNumber(total)} ${total === 1 ? "caso activo" : "casos activos"}`
-        : departmentName;
-      showMapAccessMessage(label, trigger || map.getContainer());
-      return;
-    }
-
+  function selectDepartment(departmentName) {
     selectedDepartment = departmentName;
 
     const deptData = getDepartmentData(departmentName);
@@ -2061,11 +1709,9 @@ ajustarVistaInicialMapa(false);
       }).addTo(map);
 
       fitCountryView();
-      if (publicMapStatus) publicMapStatus.hidden = true;
     })
     .catch(err => {
       console.error("Error cargando geojson de Colombia:", err);
-      if (publicMapStatus) publicMapStatus.textContent = "El mapa no está disponible en este momento.";
     });
 
   function renderEmptyState() {
@@ -2381,11 +2027,10 @@ ajustarVistaInicialMapa(false);
       });
   }
 
-  if (!isPublicMap) {
-    cargarReportesMapa();
-    setInterval(cargarReportesMapa, 15000);
-  }
+  cargarReportesMapa();
+  setInterval(cargarReportesMapa, 15000);
   })();
 </script>
+{% endif %}
 
 {% endblock %}

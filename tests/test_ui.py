@@ -3,8 +3,8 @@ from html import unescape
 from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
-import json
 import re
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -19,17 +19,18 @@ from ui_support import Database, Query, make_app, report
 
 
 class VisibleText(HTMLParser):
-    def __init__(self):
+    def __init__(self, *, exclude_footer=False):
         super().__init__()
         self.hidden = 0
         self.parts = []
+        self.excluded_tags = {'style', 'script', 'footer'} if exclude_footer else {'style', 'script'}
 
     def handle_starttag(self, tag, attrs):
-        if tag in ('style', 'script'):
+        if tag in self.excluded_tags:
             self.hidden += 1
 
     def handle_endtag(self, tag):
-        if tag in ('style', 'script'):
+        if tag in self.excluded_tags:
             self.hidden -= 1
 
     def handle_data(self, data):
@@ -37,8 +38,8 @@ class VisibleText(HTMLParser):
             self.parts.extend(data.split())
 
 
-def visible_text(response):
-    parser = VisibleText()
+def visible_text(response, *, exclude_footer=False):
+    parser = VisibleText(exclude_footer=exclude_footer)
     parser.feed(response.get_data(as_text=True))
     return ' '.join(parser.parts)
 
@@ -46,7 +47,7 @@ def visible_text(response):
 class DesignAndReportsTests(unittest.TestCase):
     HOME_ADDITIONS = (
         'Atención al usuario Envía una petición, queja, reclamo, sugerencia o felicitación. '
-        'Enviar una PQRSF Consultar gratis'
+        'Enviar una PQRSF'
     )
     @classmethod
     def setUpClass(cls):
@@ -67,21 +68,33 @@ class DesignAndReportsTests(unittest.TestCase):
                  '/registro/pendiente/test-token', '/wallet/recarga/1/pendiente']
         for path in paths:
             with self.subTest(path=path):
-                # The requested bottom navigation adds labels outside the modules.
-                current = visible_text(self.client.get(path)).removesuffix(' Inicio Consultar Reportar Saldo Pendientes')
+                # Shared navigation and the footer add labels outside the modules.
+                current = visible_text(self.client.get(path), exclude_footer=True)
+                current = current.removesuffix(' Inicio Consultar Reportar Saldo Pendientes')
                 current = current.replace('Solicitudes gratuitas ', '').replace('PQRSF ', '', 1)
+                current = current.replace('Dogon Ayuda ', 'Dogon ', 1).replace(' Ayuda Saldo:', ' Saldo:', 1)
                 if path == '/':
-                    current = current.replace(self.HOME_ADDITIONS, '').strip()
+                    current = current.replace(self.HOME_ADDITIONS, '')
+                    current = current.partition(' Chat Estamos en línea Dogon')[0]
                     current = ' '.join(current.split())
+                if path in ('/login', '/register'):
+                    current = current.replace(' Mostrar ', ' ')
+                if path == '/register':
+                    current = current.replace('Política de tratamiento de datos (se abre en otra pestaña) ', '', 1)
+                    current = re.sub(r' Activación y costos Para hacer efectiva tu cuenta, .*? por consulta de \$400\.', '', current)
                 current_env = self.app.jinja_env
                 self.app.jinja_env = current_env.overlay(loader=DictLoader(self.original_templates))
                 try:
-                    original = visible_text(self.client.get(path))
+                    original = visible_text(self.client.get(path), exclude_footer=True)
                 finally:
                     self.app.jinja_env = current_env
+                if path == '/':
+                    original = original.partition(' Comunícate con nosotros')[0]
+                if path == '/register':
+                    original = original.partition(' Información importante antes de continuar DOGON')[0]
                 self.assertEqual(current, original)
 
-    def test_public_home_shows_map_counts_and_requires_login_for_details(self):
+    def test_public_home_shows_only_the_national_count_and_requires_login_for_details(self):
         rows = self.db.tables['negative_reports']
         rows[0].update(department='Antioquia', city='Ciudad privada', created_at='2099-01-01')
         rows[1].update(department='Bogotá D.C.', city=None, lat=None, lng=None)
@@ -92,14 +105,26 @@ class DesignAndReportsTests(unittest.TestCase):
         html = response.get_data(as_text=True)
         self.assertLess(html.index('class="hero-section'), html.index('id="publicMapTitle"'))
         self.assertIn('3 casos activos en Colombia', visible_text(response))
-        self.assertIn('id="mapLoginRequiredModal"', html)
-        self.assertIn('id="publicMapDetailsBtn"', html)
-        self.assertIn('Regístrate o inicia sesión para consultar las ciudades', html)
-        for private_content in ('id="rankingList"', 'id="dogonTutorialModal"', 'Ciudad privada',
-                                'Departamento inválido', '2099-01-01', 'report-000000', '3001234567'):
+        self.assertIn('src="/static/img/colombia-contorno.png"', html)
+        self.assertIn('Inicia sesión para ver la información por departamento.', html)
+        self.assertIn('aria-label="Chat de WhatsApp"', html)
+        self.assertIn('aria-label="Escríbenos por WhatsApp"', html)
+        self.assertEqual(html.count('<span class="whatsapp-floating-avatar"></span>'), 3)
+        self.assertIn('id="whatsappFloatingTyping" aria-hidden="true" hidden', html)
+        self.assertIn('aria-controls="whatsappFloatingCard" aria-expanded="false"', html)
+        self.assertIn('https://wa.me/573011541975?text=', html)
+        self.assertIn('href="/login" class="btn btn-primary" id="publicMapDetailsBtn"', html)
+        for private_content in ('id="map"', 'id="rankingList"', 'id="dogonTutorialModal"',
+                                'leaflet.js', 'publicDepartmentCounts', '/api/reportes-mapa',
+                                'Antioquia', 'Bogotá D.C.', 'Ciudad privada', 'Departamento inválido',
+                                '2099-01-01', 'report-000000', '3001234567'):
             self.assertNotIn(private_content, html)
-        counts = re.search(r'const publicDepartmentCounts = (\{.*?\});', html)[1]
-        self.assertEqual(json.loads(counts), {'antioquia': 1, 'bogotadc': 1})
+
+        signed_in = self.client.get('/').get_data(as_text=True)
+        self.assertIn('id="map"', signed_in)
+        self.assertIn('leaflet.js', signed_in)
+        self.assertIn('/api/reportes-mapa', signed_in)
+        self.assertNotIn('id="publicMapTitle"', signed_in)
 
         locked = self.guest.get('/api/reportes-mapa')
         self.assertEqual(locked.status_code, 401)
@@ -115,16 +140,156 @@ class DesignAndReportsTests(unittest.TestCase):
         self.db.tables['negative_reports'] = [report(i) for i in range(1001)]
         page = self.guest.get('/')
         self.assertIn('1.001 casos activos en Colombia', visible_text(page))
-        self.assertIn(b'{"antioquia": 1001}', page.data)
 
-    def test_free_link_is_in_the_secondary_footer_below_pqrsf(self):
+    def test_free_link_is_in_the_footer_below_pqrsf(self):
         html = self.guest.get('/').get_data(as_text=True)
         self.assertLess(html.index('id="publicMapDetailsBtn"'), html.index('Enviar una PQRSF'))
-        footer = html.index('<footer class="home-secondary-links"')
+        footer = html.index('<footer class="site-footer"')
         self.assertLess(html.index('Enviar una PQRSF'), footer)
         link = 'href="/reportados/gratis"'
         self.assertEqual(html.count(link), 1)
         self.assertIn(link, html[footer:html.index('</footer>', footer)])
+
+    def test_legal_footer_previews_and_downloads_the_four_public_pdfs(self):
+        html = self.guest.get('/').get_data(as_text=True)
+        footer = html[html.index('<footer'):html.index('</footer>')]
+        self.assertNotIn('<img', footer)
+        self.assertNotIn('↗', footer)
+        self.assertRegex(footer, r'© \d{4} Dogon Colombia')
+        documents = {
+            'manual-tratamiento-datos': 'manual-interno-tratamiento-datos-v1.0.pdf',
+            'guia-consumidor': 'guia-consumidor-dogon.pdf',
+            'manual-comerciante': 'manual-comerciante-reportante-dogon.pdf',
+            'procedimiento-pqr': 'procedimiento-pqr-dogon.pdf',
+        }
+        self.assertEqual(footer.count('href="/documentos/'), len(documents))
+        for slug, filename in documents.items():
+            with self.subTest(slug=slug):
+                url = f'/documentos/{slug}'
+                self.assertIn(f'href="{url}?vista=1" target="_blank"', footer)
+                pdf = (Path(self.app.root_path) / 'legal' / filename).read_bytes()
+                self.assertTrue(pdf.startswith(b'%PDF-'))
+                for path, disposition in ((f'{url}?vista=1', 'inline'), (url, 'attachment')):
+                    with self.guest.get(path) as response:
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response.mimetype, 'application/pdf')
+                        self.assertEqual(response.data, pdf)
+                        self.assertEqual(response.headers['Content-Disposition'], f'{disposition}; filename={filename}')
+
+        self.assertEqual(self.guest.get('/documentos/archivo-no-publicado?vista=1').status_code, 404)
+
+    def test_help_center_replaces_automatic_onboarding_notices(self):
+        help_page = self.guest.get('/ayuda')
+        self.assertEqual(help_page.status_code, 200)
+        for section in (b'como-funciona', b'activacion', b'aviso-previo'):
+            self.assertIn(b'id="' + section + b'"', help_page.data)
+        self.assertIn(b'$8.000', help_page.data)
+        self.assertIn(b'data-copy-text="help-protocol-message"', help_page.data)
+        self.assertIn(b'id="replay-help-chat"', help_page.data)
+        self.assertIn(b'aria-controls="help-chat-demo"', help_page.data)
+        self.assertIn('¿mi pedido sí quedó en proceso?'.encode(), help_page.data)
+
+        home = self.client.get('/').data
+        self.assertIn(b'href="/ayuda"', home)
+        self.assertIn(b'src="/static/favicon.svg"', home)
+        self.assertNotIn(b'dogonTutorialModal', home)
+
+        register = self.guest.get('/register').data
+        self.assertNotIn(b'dogonRechargeModal', register)
+        self.assertIn(b'id="acceptRechargeInfo" name="accept_recharge_info" value="yes" required', register)
+        self.assertIn(b'aria-controls="register-password"', register)
+        self.assertIn(b'aria-controls="register-password-confirmation"', register)
+        self.assertIn(b'aria-controls="login-password"', self.guest.get('/login').data)
+
+        queries = self.client.get('/consultas').data
+        self.assertNotIn(b'dogonProtocolModal', queries)
+        self.assertIn(b'id="acceptQueryNotice"', queries)
+        self.assertIn(b'href="/ayuda#aviso-previo"', queries)
+
+    def test_registration_requires_acknowledgment_before_creating_account(self):
+        fields = dict(full_name='Persona ficticia', phone='3001234567', email='nueva@example.test',
+                      password='clave-ficticia', confirm_password='clave-ficticia')
+
+        refused = self.guest.post('/register', data=fields)
+        self.assertEqual(refused.status_code, 400)
+        self.assertIn('Confirma que entiendes la activación y los costos'.encode(), refused.data)
+        self.assertIsNone(next((user for user in self.db.tables['users'] if user['email'] == fields['email']), None))
+        self.assertEqual(len(self.db.tables['recargas']), 1)
+
+        accepted = self.guest.post('/register', data=fields | {'accept_recharge_info': 'yes'})
+        self.assertEqual(accepted.status_code, 302)
+        self.assertTrue(accepted.location.startswith('/registro/pendiente/'))
+        self.assertEqual(self.db.tables['users'][-1]['email'], fields['email'])
+        self.assertEqual(len(self.db.tables['recargas']), 2)
+
+    def test_privacy_link_is_in_the_footer_and_public_forms(self):
+        for client, path in ((self.guest, '/'), (self.guest, '/login'), (self.client, '/dashboard')):
+            with self.subTest(path=path):
+                html = client.get(path).get_data(as_text=True)
+                footer = html[html.index('<footer'):html.index('</footer>')]
+                self.assertIn('href="/privacidad"', footer)
+
+        for path in ('/register', '/pqrsf', '/reportados/gratis'):
+            with self.subTest(path=path):
+                html = self.guest.get(path).get_data(as_text=True)
+                form = html[html.index('<form'):html.index('</form>')]
+                self.assertIn('href="/privacidad" target="_blank"', form)
+
+    def test_public_privacy_page_prefers_approved_policy_over_provisional_manual(self):
+        with TemporaryDirectory() as directory:
+            policy_path = Path(directory) / 'politica-tratamiento-datos.pdf'
+            manual_path = Path(directory) / 'manual-interno-tratamiento-datos-v1.0.pdf'
+            with patch.dict(self.app.config, PRIVACY_POLICY_PDF=policy_path,
+                            PROVISIONAL_PRIVACY_PDF=manual_path):
+                response = self.guest.get('/privacidad')
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('pendiente de publicación', visible_text(response))
+                self.assertIn(b'href="/pqrsf"', response.data)
+                self.assertIn(b'href="/reportados/gratis"', response.data)
+                self.assertIn(b'href="mailto:dogonpqrsf@gmail.com"', response.data)
+                self.assertNotIn(b'href="/privacidad/documento"', response.data)
+                self.assertNotIn(b'href="/privacidad/documento?vista=1"', response.data)
+                self.assertEqual(self.guest.get('/privacidad/documento').status_code, 404)
+                self.assertEqual(self.guest.get('/privacidad/documento?vista=1').status_code, 404)
+
+                manual_pdf = b'%PDF-1.4\n% manual\n%%EOF\n'
+                manual_path.write_bytes(manual_pdf)
+                manual_page = self.guest.get('/privacidad')
+                self.assertIn(b'href="/privacidad/documento?vista=1" target="_blank"', manual_page.data)
+                provisional = visible_text(manual_page)
+                self.assertNotIn('borrador', provisional)
+                self.assertNotIn('provisional', provisional)
+                self.assertIn('Descargar manual de tratamiento de datos (PDF)', provisional)
+                with self.guest.get('/privacidad/documento?vista=1') as preview:
+                    self.assertEqual(preview.status_code, 200)
+                    self.assertEqual(preview.mimetype, 'application/pdf')
+                    self.assertEqual(preview.data, manual_pdf)
+                    self.assertIn(f'inline; filename={manual_path.name}', preview.headers['Content-Disposition'])
+                with self.guest.get('/privacidad/documento') as download:
+                    self.assertEqual(download.status_code, 200)
+                    self.assertEqual(download.mimetype, 'application/pdf')
+                    self.assertEqual(download.data, manual_pdf)
+                    self.assertIn(f'attachment; filename={manual_path.name}',
+                                  download.headers['Content-Disposition'])
+
+                policy_pdf = b'%PDF-1.4\n%%EOF\n'
+                policy_path.write_bytes(policy_pdf)
+                published = self.guest.get('/privacidad')
+                self.assertNotIn('pendiente de publicación', visible_text(published))
+                self.assertNotIn('Descargar manual de tratamiento de datos', visible_text(published))
+                self.assertIn('Descargar política de tratamiento de datos (PDF)', visible_text(published))
+                self.assertIn(b'href="/privacidad/documento"', published.data)
+                with self.guest.get('/privacidad/documento?vista=1') as preview:
+                    self.assertEqual(preview.status_code, 200)
+                    self.assertEqual(preview.data, policy_pdf)
+                    self.assertIn('inline; filename=politica-tratamiento-datos-dogon.pdf',
+                                  preview.headers['Content-Disposition'])
+                with self.guest.get('/privacidad/documento') as download:
+                    self.assertEqual(download.status_code, 200)
+                    self.assertEqual(download.mimetype, 'application/pdf')
+                    self.assertEqual(download.data, policy_pdf)
+                    self.assertIn('attachment; filename=politica-tratamiento-datos-dogon.pdf',
+                                  download.headers['Content-Disposition'])
 
     @staticmethod
     def negative_report_fields():
@@ -682,6 +847,9 @@ class DesignAndReportsTests(unittest.TestCase):
             result = self.guest.post('/pqrsf', data=data | {
                 'attachment': (BytesIO(attachment), 'soporte.pdf')
             }, follow_redirects=True)
+            denied_replay = self.guest.post('/pqrsf', data=data | {'consent': ''})
+            self.assertEqual(denied_replay.status_code, 400)
+            self.assertIn(b'pqrsf-consent-error', denied_replay.data)
             self.guest.post('/pqrsf', data=data)
         send.assert_called_once()
         payload = send.call_args.kwargs['json']

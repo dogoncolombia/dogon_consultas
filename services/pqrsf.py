@@ -153,6 +153,10 @@ def form():
     now = time()
     sent = session.get("pqrsf_sent", {}) if signer else {}
     recent = {key: stamp for key, stamp in sent.items() if now - stamp < MAX_FORM_AGE}
+    if reference in recent and not consent:
+        errors = validate(fields, consent)
+        return show_error("Revisa los campos señalados antes de continuar.")
+
     if reference not in recent:
         if not manual_delivery and sum(now - stamp < 600 for stamp in recent.values()) >= 3:
             return show_error("Has enviado varias solicitudes. Espera unos minutos e inténtalo de nuevo.", 429)

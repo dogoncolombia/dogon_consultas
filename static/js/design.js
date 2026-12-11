@@ -1,8 +1,4 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const support = document.getElementById('whatsappFloatingWrapper');
-  if (support && window.matchMedia('(max-width: 767.98px)').matches) {
-    support.classList.add('is-minimized');
-  }
   document.querySelectorAll('main .table-responsive table').forEach(table => {
     const headers = Array.from(table.querySelectorAll('thead th'), cell => cell.textContent.trim());
     if (!headers.length) return;

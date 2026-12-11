@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %} | Privacidad y datos personales{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <article class="panel-card" aria-labelledby="privacy-title">
+      <h1 id="privacy-title" class="h3 fw-bold mb-3">Privacidad y datos personales</h1>
+      {% if policy_available %}
+      <div class="d-flex flex-wrap gap-2 mb-4">
+        <a class="btn btn-primary" href="{{ url_for('privacy_policy_document', vista=1) }}" target="_blank" rel="noopener">
+          <i class="bi bi-eye" aria-hidden="true"></i> Ver PDF<span class="visually-hidden"> (se abre en otra pestaña)</span>
+        </a>
+        <a class="btn btn-outline-primary" href="{{ url_for('privacy_policy_document') }}">
+          <i class="bi bi-download" aria-hidden="true"></i>
+          {{ 'Descargar manual de tratamiento de datos (PDF)' if provisional else 'Descargar política de tratamiento de datos (PDF)' }}
+        </a>
+      </div>
+      {% else %}
+      <p class="text-muted mb-4">La política de tratamiento de datos está pendiente de publicación.</p>
+      {% endif %}
+
+      <h2 class="h5 fw-bold">Solicitudes sobre tus datos</h2>
+      <p>Puedes consultar tus datos personales o pedir que se actualicen, corrijan o eliminen cuando corresponda. Envía tu solicitud por el <a href="{{ url_for('pqrsf.form') }}">formulario de PQRSF</a> o escribe a <a href="mailto:{{ pqrsf_email }}">{{ pqrsf_email }}</a>.</p>
+      <p class="mb-0">Para conocer si tienes reportes en Dogon, usa la <a href="{{ url_for('free_reports.request_form') }}">consulta gratuita para titulares</a>.</p>
+    </article>
+  </div>
+</div>
+{% endblock %}

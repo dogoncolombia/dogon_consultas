@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% from '_help_notices.html' import activation_terms, protocol_message %}
+{% block title %} | Centro de ayuda{% endblock %}
+{% block content %}
+<div class="help-center">
+  <h1>Centro de ayuda</h1>
+  <nav class="help-topics" aria-label="Temas de ayuda">
+    <a href="#como-funciona">Cómo funciona Dogon</a>
+    <a href="#activacion">Activación y costos</a>
+    <a href="#aviso-previo">Aviso previo al cliente</a>
+  </nav>
+
+  <section class="panel-card help-card" id="como-funciona" aria-labelledby="help-how-title">
+    <h2 id="help-how-title">Cómo funciona Dogon</h2>
+    <p>Es una red de protección para los envíos contra entrega. Aquí los vendedores se apoyan mutuamente para identificar clientes incumplidos y reducir pérdidas.</p>
+    <p>Consulta el historial de un cliente antes de enviar. Si encuentras un reporte, puedes tenerlo en cuenta en tu decisión comercial. Si un cliente incumple, puedes registrar el reporte siguiendo el procedimiento de aviso previo.</p>
+    <p>Con sesión iniciada puedes ver el detalle de los reportes por departamento y ciudad.</p>
+  </section>
+
+  <section class="panel-card help-card" id="activacion" aria-labelledby="help-activation-title">
+    <h2 id="help-activation-title">Activación y costos</h2>
+    {{ activation_terms(query_cost) }}
+  </section>
+
+  <section class="panel-card help-card" id="aviso-previo" aria-labelledby="help-notice-title">
+    <h2 id="help-notice-title">Aviso previo al cliente</h2>
+    <p>Notifica a tu cliente antes de despachar. Comparte este protocolo con tu equipo de ventas o logística.</p>
+    <h3 class="help-message-title" id="help-chat-title">Ejemplo de conversación por WhatsApp</h3>
+    <div class="help-chat-demo" id="help-chat-demo" role="group" aria-labelledby="help-chat-title">
+      <div class="help-chat-bubble help-chat-question">
+        <p>Hola, ¿mi pedido sí quedó en proceso?</p>
+        <div class="help-chat-meta">Cliente · <time datetime="10:14">10:14 a. m.</time></div>
+      </div>
+      <div class="help-chat-bubble help-chat-reply">
+        <blockquote id="help-protocol-message">{{ protocol_message }}</blockquote>
+        <div class="help-chat-meta">Comercio · <time datetime="10:15">10:15 a. m.</time></div>
+      </div>
+    </div>
+    <div class="help-chat-actions">
+      <button type="button" class="btn btn-primary help-chat-replay" id="replay-help-chat"
+              aria-controls="help-chat-demo" hidden>Reproducir ejemplo</button>
+      <button type="button" class="btn btn-outline-primary" data-copy-text="help-protocol-message"
+              data-copy-feedback="help-protocol-feedback" hidden>Copiar mensaje</button>
+    </div>
+    <p id="help-protocol-feedback" class="help-copy-feedback" role="status"></p>
+    <p><a href="{{ url_for('legal_document', slug='manual-comerciante', vista=1) }}">Manual del comerciante reportante (PDF)</a></p>
+  </section>
+</div>
+{% endblock %}

@@ -89,6 +89,15 @@ manualmente. Al guardar la revisión, se retiran las imágenes del expediente.
 La [configuración en Render](DESPLEGAR_RENDER.md#consultas-gratuitas-y-whatsapp)
 incluye el envío manual y las opciones de notificación automática.
 
+## Documentos legales y privacidad
+
+El pie de página reúne los documentos del directorio `legal` registrados en la
+app y los canales de atención. Los enlaces a los PDF abren la vista previa del navegador.
+La página `/privacidad` conserva el acceso al manual y a los canales de atención
+para titulares. Para publicar la política definitiva, incorpora el PDF aprobado
+como `legal/politica-tratamiento-datos.pdf` y despliega la app. La página de privacidad
+y su descarga darán prioridad a ese archivo.
+
 ## Mejoras sugeridas
 - Migrar autenticación a Supabase Auth
 - Agregar CSRF con Flask-WTF

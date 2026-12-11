@@ -63,6 +63,7 @@
         <div class="form-check mb-4">
           <input id="consent" class="form-check-input" name="consent" type="checkbox" value="yes"{% if consent %} checked{% endif %} required>
           <label class="form-check-label" for="consent">Declaro que soy titular de la cédula y del número indicado. Autorizo a Dogon a usar estos datos y las fotos para verificar mi identidad, atender la consulta y contactarme por WhatsApp.</label>
+          <div class="form-text"><a href="{{ url_for('privacy_policy') }}" target="_blank" rel="noopener">Política de tratamiento de datos<span class="visually-hidden"> (se abre en otra pestaña)</span></a></div>
         </div>
         <div class="d-grid"><button class="btn btn-primary" type="submit">Consultar gratis</button></div>
       </form>

@@ -1,0 +1,7 @@
+{% set protocol_message = 'Te confirmo que tu pedido está en proceso. Te recordamos que nuestra tienda está protegida por la Red DOGON; el incumplimiento en la recepción será reportado en la Central de Riesgos Logística.' %}
+
+{% macro activation_terms(query_cost) %}
+<p>Para hacer efectiva tu cuenta, debes realizar una <strong>recarga inicial de $8.000</strong>. Ese saldo es <strong>100% tuyo</strong> y queda disponible para tus consultas una vez confirmada la recarga.</p>
+<p><strong>Costo por consulta:</strong> ${{ '{:,.0f}'.format(query_cost).replace(',', '.') }} COP.</p>
+<p>Después del registro, tu cuenta quedará <strong>pendiente de pago</strong> hasta que se confirme la transferencia.</p>
+{% endmacro %}

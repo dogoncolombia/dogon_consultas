@@ -26,17 +26,6 @@
 .pqrsf-entry h2 { margin: 0 0 .25rem; color: #142341; font-size: 1.25rem; font-weight: 750; }
 .pqrsf-entry p { margin: 0; color: #43536c; }
 .pqrsf-entry > a { flex: none; }
-.home-secondary-links { padding-top: .55rem; padding-right: 4rem; }
-.home-secondary-links a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  color: #627188;
-  font-size: .875rem;
-  text-decoration: none;
-}
-.home-secondary-links a:hover { text-decoration: underline; }
-
 .pqrsf-page { width: min(100%, 57rem); margin: .5rem auto 1.5rem; color: #172645; }
 .pqrsf-header {
   display: flex;

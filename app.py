@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from collections import Counter
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from hmac import compare_digest
 from io import BytesIO
-import json
 from pathlib import Path
 import unicodedata
 import uuid
@@ -31,6 +29,7 @@ from flask import (
     render_template,
     request,
     send_file,
+    send_from_directory,
     session,
     url_for,
 )
@@ -40,6 +39,7 @@ from config import Config
 from services.admin_accounts import can_manage_recharges, create_admin_account
 from services.attachments import read_document
 from services.free_report_requests import create_free_reports_blueprint
+from services.notifications import PQRSF_RECIPIENT
 from services.payments import create_wompi_checkout, process_wompi_webhook
 from services.pqrsf import pqrsf
 from services.supabase_client import get_supabase
@@ -77,14 +77,30 @@ def report_name_key(name: str) -> str:
     return " ".join(without_accents.split())
 
 
-def department_key(name: str) -> str:
-    normalized = unicodedata.normalize("NFD", name.casefold())
-    return "".join(char for char in normalized if char.isascii() and char.isalnum())
-
-
 def create_app() -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config)
+    legal_documents = Path(app.root_path) / "legal"
+    app.config["PRIVACY_POLICY_PDF"] = legal_documents / "politica-tratamiento-datos.pdf"
+    app.config["PROVISIONAL_PRIVACY_PDF"] = legal_documents / "manual-interno-tratamiento-datos-v1.0.pdf"
+    public_legal_documents = {
+        "manual-tratamiento-datos": {
+            "title": "Manual de tratamiento de datos personales",
+            "filename": "manual-interno-tratamiento-datos-v1.0.pdf",
+        },
+        "guia-consumidor": {
+            "title": "Guía para el consumidor",
+            "filename": "guia-consumidor-dogon.pdf",
+        },
+        "manual-comerciante": {
+            "title": "Manual del comerciante reportante",
+            "filename": "manual-comerciante-reportante-dogon.pdf",
+        },
+        "procedimiento-pqr": {
+            "title": "Procedimiento de atención de PQR",
+            "filename": "procedimiento-pqr-dogon.pdf",
+        },
+    }
     app.register_blueprint(pqrsf)
 
     @app.cli.command("crear-admin")
@@ -100,41 +116,6 @@ def create_app() -> Flask:
         except Exception:
             raise click.ClickException("No se pudo confirmar la creación en Supabase.") from None
         click.echo("Cuenta administradora creada.")
-
-    location_file = Path(app.static_folder) / "data" / "colombia_locations.json"
-    public_department_keys = {
-        department_key(name): department_key(name)
-        for name in json.loads(location_file.read_text(encoding="utf-8"))
-    }
-    public_department_keys["bogota"] = "bogotadc"
-    public_department_keys["sanandres"] = "archipielagodesanandresprovidenciaysantacatalina"
-
-    def public_map_summary():
-        counts = Counter()
-        total = 0
-        page_size = 1000
-        page_start = 0
-        sb = get_supabase()
-
-        while True:
-            response = (
-                sb.table("negative_reports")
-                .select("department")
-                .eq("status", "activo")
-                .order("id")
-                .range(page_start, page_start + page_size - 1)
-                .execute()
-            )
-            rows = response.data or []
-            total += len(rows)
-            for row in rows:
-                key = public_department_keys.get(department_key(row.get("department") or ""))
-                if key:
-                    counts[key] += 1
-
-            if len(rows) < page_size:
-                return total, dict(counts)
-            page_start += page_size
 
     @app.template_filter("money")
     def money_format(value):
@@ -566,7 +547,61 @@ def create_app() -> Flask:
             "recharge_manager": can_manage_recharges(current_user),
             "query_cost": app.config["QUERY_COST"],
             "wallet_balance": wallet_balance,
+            "legal_documents": public_legal_documents,
+            "pqrsf_email": PQRSF_RECIPIENT,
+            "footer_year": datetime.now(ZoneInfo("America/Bogota")).year,
         }
+
+    def current_privacy_document() -> tuple[Path | None, bool]:
+        approved = app.config["PRIVACY_POLICY_PDF"]
+        if approved.is_file():
+            return approved, False
+
+        provisional = app.config["PROVISIONAL_PRIVACY_PDF"]
+        if provisional.is_file():
+            return provisional, True
+
+        return None, False
+
+    @app.get("/privacidad")
+    def privacy_policy():
+        policy_file, provisional = current_privacy_document()
+        return render_template(
+            "privacy.html",
+            policy_available=policy_file is not None,
+            provisional=provisional,
+        )
+
+    def send_legal_pdf(path: Path, download_name: str | None = None):
+        response = send_from_directory(
+            path.parent,
+            path.name,
+            mimetype="application/pdf",
+            as_attachment=request.args.get("vista") != "1",
+            download_name=download_name or path.name,
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.get("/privacidad/documento")
+    def privacy_policy_document():
+        policy_file, provisional = current_privacy_document()
+        if policy_file is None:
+            abort(404)
+
+        return send_legal_pdf(policy_file, None if provisional else "politica-tratamiento-datos-dogon.pdf")
+
+    @app.get("/documentos/<slug>")
+    def legal_document(slug):
+        document = public_legal_documents.get(slug)
+        if document is None:
+            abort(404)
+
+        return send_legal_pdf(legal_documents / document["filename"])
+
+    @app.get("/ayuda")
+    def help_center():
+        return render_template("help.html")
 
     @app.route("/")
     def index():
@@ -577,10 +612,15 @@ def create_app() -> Flask:
             "Historial de movimientos y consumos",
             "Base lista para integrar Wompi y Twilio",
         ]
-        public_report_count, public_department_counts = None, {}
+        public_report_count = None
         if not session.get("user_id"):
             try:
-                public_report_count, public_department_counts = public_map_summary()
+                public_report_count = (
+                    get_supabase().table("negative_reports")
+                    .select("id", count="exact", head=True)
+                    .eq("status", "activo")
+                    .execute()
+                ).count
             except Exception:
                 app.logger.exception("Error al cargar el resumen público de reportes")
 
@@ -588,7 +628,6 @@ def create_app() -> Flask:
             "index.html",
             features=features,
             public_report_count=public_report_count,
-            public_department_counts=public_department_counts,
         )
 
     def normalize_whatsapp(number: str) -> str:
@@ -684,6 +723,10 @@ def create_app() -> Flask:
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "").strip()
             confirm_password = request.form.get("confirm_password", "").strip()
+
+            if request.form.get("accept_recharge_info") != "yes":
+                flash("Confirma que entiendes la activación y los costos antes de crear tu cuenta.", "warning")
+                return render_template("auth/register.html"), 400
 
             if not full_name or not email or not password or not confirm_password:
                 flash("Completa todos los campos obligatorios.", "warning")
